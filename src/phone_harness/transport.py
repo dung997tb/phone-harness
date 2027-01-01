@@ -80,6 +80,15 @@ nothing in common — so the shared layer is this vocabulary instead.
         annoyance, covering the screen is not, and a backend that reaches the
         device directly does neither.
 
+    imessage.send       to, text, wait_seconds -> message {id, status, reason, characters, ...}
+
+        One iMessage to one recipient, text only, sent by the phone's service
+        and not by taps on its screen. `status` says what became of it: only
+        'delivered' was seen to arrive, and 'sent' is not a failure
+        (imessage.py has the rest). Unsupported where there is no such
+        service: a phone on the desk sends its owner's messages from the
+        screen, like a person.
+
     tree                                -> [node]   where the device has one
     raw                 ...             backend-specific escape hatch
 
@@ -110,6 +119,7 @@ OP_NAMES = (
     "session.state", "session.require", "session.refocus", "session.detail",
     "focus.probe", "focus.diff",
     "url.open",
+    "imessage.send",
     "tree", "raw",
 )
 
@@ -142,10 +152,18 @@ class Backend:
         return [op for op in OP_NAMES if self.supports(op)]
 
 
+def local_platform(platform):
+    """Resolve a personal phone only after cloud and explicit choices are settled."""
+    platform = platform.lower()
+    if sys.platform in ("win32", "linux") and platform in ("ios", "iphone"):
+        return "wireless"
+    return platform
+
+
 def connect(platform=None, **kw):
     """Build a backend. Explicit argument, else PHONE_HARNESS_PLATFORM, else
     `platform` in the config file (`phone-harness config set platform …`),
-    else ios.
+    else the OS default (iOS on Mac, Android elsewhere).
 
     Returns an object rather than installing a module global, so a script can
     hold two devices at once instead of being limited to one per process.
@@ -177,12 +195,16 @@ def connect(platform=None, **kw):
                     if lost.get("sid") not in cloud._reported_dead:
                         cloud.report_ended(lost)
                     raise cloud.CloudPhoneError(cloud.ended_message(lost))
-    platform = platform.lower()
+    platform = local_platform(platform)
+    if sys.platform in ("win32", "linux") and platform == "wireless":
+        return importlib.import_module(".wireless", __package__).Wireless(**kw)
     if platform in ("ios", "iphone", "ipad"):
         if sys.platform != "darwin":
-            raise RuntimeError("iPhone control needs macOS (it drives the iPhone Mirroring app); "
-                               "on this machine use Android: PHONE_HARNESS_PLATFORM=android "
-                               "or `phone-harness config set platform android`")
+            if sys.platform == "win32":
+                raise RuntimeError("The Windows receiver supports iPhone, not iPad.")
+            if sys.platform == "linux":
+                raise RuntimeError("The local receiver only supports iPhone.")
+            raise RuntimeError("Local iPhone control supports macOS, Windows and Linux.")
         return importlib.import_module(".ios", __package__).IPhone(**kw)
     if platform == "android":
         return importlib.import_module(".android", __package__).Android(**kw)

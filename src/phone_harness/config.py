@@ -74,7 +74,7 @@ def _load_env_files():
 _load_env_files()
 
 DEFAULTS = {
-    "platform": "ios" if sys.platform == "darwin" else "android",   # iPhone needs a Mac
+    "platform": "ios" if sys.platform == "darwin" else "android",
     "telemetry": True,         # usage events; `config set telemetry false`
     "android": {
         "adb": "adb",          # the binary; a path if it is not on PATH

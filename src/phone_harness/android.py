@@ -56,6 +56,18 @@ _VISION = importlib.util.find_spec("Vision") is not None
 _TREE_BUSY_FOR = 20
 
 
+def _input_text_command(chunk):
+    # Android decodes %s as a space. Put each literal % and s in separate
+    # commands before encoding real spaces, then quote each argument.
+    parts = chunk.split("%s")
+    segments = [parts[0]]
+    for part in parts[1:]:
+        segments[-1] += "%"
+        segments.append("s" + part)
+    return " && ".join("input text " + shlex.quote(segment.replace(" ", "%s"))
+                       for segment in segments)
+
+
 def _adb_bin():
     return str(config.get("android.adb"))
 
@@ -491,9 +503,8 @@ class Android(Backend):
         self._sh(f"input keyevent KEYCODE_{code}")
 
     def _input_text(self, s, delay=0.03, keystrokes=False):
+        """Send newlines and backspaces as keyevents and type each text chunk in order."""
         self._gate()
-        """`input text` takes one ASCII token; newlines and backspaces become
-        keyevents, spaces become %s, and the rest is shell-quoted."""
         for i, line in enumerate(s.split("\n")):
             if i:
                 self._sh("input keyevent KEYCODE_ENTER")
@@ -501,7 +512,7 @@ class Android(Backend):
                 if j:
                     self._sh("input keyevent KEYCODE_DEL")
                 if chunk:
-                    self._sh("input text " + shlex.quote(chunk.replace(" ", "%s")))
+                    self._sh(_input_text_command(chunk))
 
     # --- navigation ---------------------------------------------------------
 
@@ -777,7 +788,7 @@ def _awake(mirror=True):
     or not, and reverts to normal the instant this stops. No setting is
     written. Pokes pause while the phone is locked (a lock screen should be
     allowed to go dark). If scrcpy is installed, mirrors the same phone in
-    a window titled with its name; closing that window ends the session."""
+    a Phone Harness window. Closing that window ends the session."""
     phone = Android()
     adb_id = phone._resolve()
     if adb_id is None:
@@ -788,7 +799,7 @@ def _awake(mirror=True):
     if mirror and shutil.which("scrcpy"):
         proc = subprocess.Popen(
             ["scrcpy", "-s", adb_id, "--stay-awake", "--no-audio",
-             "--always-on-top", "--window-title", f"phone-harness: {label}",
+             "--always-on-top", "--window-title", "Phone Harness",
              "--window-width", "360"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         print("mirror: scrcpy window open (close it to end)", flush=True)

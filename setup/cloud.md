@@ -47,6 +47,24 @@ can stay running.
 A cloud iPhone is a separate phone from the user's own, with its own apps
 and logins; if an app asks for an Apple ID or any sign-in, ask the user.
 
+## Stealth mode on a cloud iPhone
+
+`phone-harness cloud ls` shows each iPhone's saved mode and Stealth access
+when available. Only an administrator can grant access. Once allowed, you
+can switch between `stealth` and `normal` without starting a session.
+
+```bash
+phone-harness cloud stealth                  # status when you have one iPhone
+phone-harness cloud stealth "Front desk" on  # use the label or id from cloud ls
+phone-harness cloud stealth "Front desk" status --json
+phone-harness cloud stealth "Front desk" off # return to normal mode
+```
+
+Omit the phone when the account has one iPhone. A change can take effect
+live, be saved for the next session, or leave the mode unchanged. If a
+change is pending, `status` shows both the active mode and the mode for the
+next session. Add `--json` to any of these commands for the API response.
+
 ## Reserve a phone
 
 An account with no cloud iPhone yet, or one that needs more of them, reserves

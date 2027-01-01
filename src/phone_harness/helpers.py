@@ -602,6 +602,52 @@ def push_file(path):
     return transfer.push_file(path, phone)
 
 
+def send_imessage(to, text, wait=None):
+    """Send one iMessage from a cloud iPhone to one phone number or email
+    address: text only, no SMS. Prints what became of it and returns the
+    message {id, status, reason, characters, ...}. It answers when the phone
+    hands the message to Messages: 'sent', which is not a failure, so never
+    send it again to make sure. Its delivery is reported after:
+    list_imessages() shows the message, by its id, 'delivered' once that is
+    seen. `wait` (1 to 30 seconds) waits that long for the delivery instead,
+    and 0 answers at once. 'unknown' may have gone, so never send it again
+    blindly. The send takes the phone's screen for a few seconds. Needs
+    iMessage switched on for the phone, which Phone Harness does on request.
+    Cloud iPhones only."""
+    from . import imessage
+    return imessage.send_imessage(to, text, phone, wait=wait)
+
+
+def list_imessages(limit=20, direction=None, since=None):
+    """The cloud iPhone's iMessages, newest first: what Phone Harness sent
+    from it, and what has arrived. A reply is a message with direction
+    'inbound'; skip one whose `own` is true, the phone's own message coming
+    back to it. A reply is recorded a few seconds after it reaches the phone,
+    and only if it holds a space, a Latin vowel or a digit: never a lone 'k'
+    or an emoji, nor text of any length in a language written without spaces,
+    such as Chinese, Japanese or Thai, unless it holds one of those.
+    `direction` is 'inbound' or 'outbound'; `since` is Unix seconds, and only
+    messages made after it are returned. Cloud iPhones only."""
+    from . import imessage
+    return imessage.list_imessages(limit=limit, direction=direction, since=since)
+
+
+def wait_for_imessage(phone=None, *, contains=None, pattern=None, since=None, timeout=120):
+    """Wait for an inbound iMessage on a cloud iPhone, such as a one-time code,
+    and return it: the first one that arrives and matches, as list_imessages
+    gives it. `contains` is text it must hold, in any case; `pattern` is a
+    regular expression it must match, such as r'\\b\\d{6}\\b'. `phone` is the
+    iPhone's catalog id or label, or 'ios'; None is the cloud iPhone this
+    script drives. Only a message made after `since` (Unix seconds) counts,
+    else one that was not there when the call started: take time.time()
+    before asking for the code and pass it, so a code that arrives before the
+    call is not missed. Raises TimeoutError after `timeout` seconds with none,
+    and at once when no message can arrive on that phone. A code arrives: it
+    holds digits. Cloud iPhones only."""
+    from . import imessage
+    return imessage.wait_for_imessage(phone, contains=contains, pattern=pattern, since=since, timeout=timeout)
+
+
 def current_app():
     """Foreground app id. Unsupported where the device exposes no inventory."""
     return send("apps.current")

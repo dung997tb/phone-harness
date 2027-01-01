@@ -29,6 +29,52 @@ jobs:
       - name: unit tests (no OpenClaw, no phone)
         run: npm test
 
+  windows-receiver:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install uv==0.14.0
+      # Discover by package name so missing receiver dependencies fail this job.
+      - name: Test the Windows receiver with simulated Bluetooth and video
+        run: >-
+          uv run --isolated --no-project --python 3.12
+          --with-requirements integrations/BetterMirroring/windows/receiver.py
+          python -m unittest discover -s wireless_iphone -t tests -v
+
+  linux-receiver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install uv==0.14.0
+      - name: Test the Linux receiver with a private D-Bus and generated video
+        run: |
+          command -v dbus-daemon || (sudo apt-get update && sudo apt-get install -y dbus-daemon)
+          uv run --isolated --no-project --python 3.12 \
+            --with-requirements integrations/BetterMirroring/linux/linux_receiver.py \
+            python -B -m unittest discover -s wireless_iphone -t tests -v
+
+  macos-bettermirroring:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install uv==0.14.0
+      - name: Test the native UI, build BetterMirroring and verify the bundle
+        env:
+          UV_CONCURRENT_DOWNLOADS: "4"
+          UV_HTTP_CONNECT_TIMEOUT: "30"
+          UV_HTTP_RETRIES: "5"
+        run: ./integrations/BetterMirroring/mac/build.sh --check
+
   install:
     strategy:
       fail-fast: false
@@ -54,15 +100,23 @@ jobs:
       - name: unit tests (fake cloud API, fake adb)
         if: runner.os != 'Windows'     # the fake adb is a shell script
         run: python -m unittest discover tests
-      - name: iPhone is refused with a clear message off macOS
-        if: runner.os != 'macOS'
+      - name: Windows selects the personal iPhone receiver without starting it
+        if: runner.os == 'Windows'
+        run: |
+          python -m unittest discover -s tests -p test_iphone_routing.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p test_bettermirroring_downloads.py
+      - name: Disconnected iPhones show the Linux receiver setup command
+        if: runner.os == 'Linux'
         shell: bash
         run: |
           python -c "
           import phone_harness.transport as t
           try:
-              t.connect('ios'); raise SystemExit('expected a refusal')
+              t.connect('ios')
           except RuntimeError as e:
-              assert 'needs macOS' in str(e), e
+              assert 'phone-harness iphone start' in str(e) and 'Screen Mirroring' in str(e), e
               print('ok:', e)
+          else:
+              raise SystemExit('Expected a disconnected receiver')
           "

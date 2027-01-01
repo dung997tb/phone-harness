@@ -1,6 +1,6 @@
 ---
 name: phone-harness
-description: "Control the user's phone - an iPhone through the Mac's iPhone Mirroring window, an Android over adb, a rented cloud Android, or a cloud iPhone over HTTPS: open apps, tap, type, swipe, read the screen."
+description: "Control the user's phone - a personal iPhone on macOS, Windows or Linux, an Android over adb, or a cloud phone. Open apps, tap, type, swipe and read the screen."
 ---
 
 # phone-harness
@@ -15,23 +15,49 @@ of you.
 
 ## Setup
 
-Check what this machine can do (OS, shell, install rights, network,
-attached phones; `phone-harness doctor` does the phone part), tell the user
-in a sentence or two which phone you can drive with what is here, and use
-the best one that actually runs. A phone on the desk wins; the cloud needs
-no hardware and is always the fallback.
+For first-time CLI setup, use the checkout's `onboarding.md` and
+`install.md` when available. The registered skill stands alone. For a
+stable install see the upstream
+[onboarding](https://github.com/phone-harness/phone-harness/blob/main/onboarding.md)
+and [installation](https://github.com/phone-harness/phone-harness/blob/main/install.md)
+guides. The installed CLI can be older than the guides.
+
+Check the OS, shell, install rights and network. Let the user choose their
+phone before running diagnostics. Offer a personal iPhone on Mac, Windows
+and Linux, even if no device is plugged in. Respect their chosen default.
+
+On Windows and Linux, ask before downloading BetterMirroring dependencies,
+running iPhone diagnostics or starting a receiver. Even the first check
+can trigger a download. Follow **Windows and Linux iPhone** below.
+
+On Mac, offer the optional BetterMirroring app once for manual use if
+absent. Ask before downloading or installing it. If declined or installation
+fails, continue with Apple. Agent control on Mac still uses Apple's iPhone Mirroring.
 
 | Mode | Needs |
 | --- | --- |
-| Personal iPhone | macOS 15+, iPhone Mirroring paired to an iOS 18+ iPhone, Accessibility + Screen Recording for the app that runs Python |
+| Personal iPhone on Mac | macOS 15+, iPhone Mirroring paired to an iOS 18+ iPhone, Accessibility + Screen Recording for the app that runs Python |
+| Personal iPhone on Windows (experimental) | Windows OCR, Bluetooth LE peripheral support, Screen Mirroring on trusted Wi-Fi and Accessibility Zoom on at 1x |
+| Personal iPhone on Linux (experimental) | BlueZ LE peripheral support, English OCR, Screen Mirroring on trusted Wi-Fi and Accessibility Zoom on at 1x |
 | Android on the desk | macOS, Linux or Windows; adb; USB debugging (or Wireless debugging, Android 11+) |
 | Cloud iPhone | HTTPS to phone-harness.com hosts; a signed-in account. No adb, any OS |
 | Cloud Android | the cloud iPhone list, plus adb and outbound TCP to the phone's adb port |
 | No install possible | HTTPS and an HTTP client: the API directly |
 
 - If something is missing, name it and the one step the user can take.
-- Ask the user only to approve sign-in and to pick a phone.
-- Detail: [iPhone](https://github.com/phone-harness/phone-harness/blob/main/setup/ios.md), [Android](https://github.com/phone-harness/phone-harness/blob/main/setup/android.md),
+- Respect a declined download. Never switch to cloud or another phone without asking.
+- For onboarding, confirm the chosen phone is `ready` with `connection_state()`.
+  Inspect `screenshot()` and read `screen()` before any input. Tell the user
+  what you saw. Stop if the target changes, the screen is blocked or the
+  connection drops. Verify again before resuming. In PowerShell, pipe
+  Python scripts to the selected CLI instead of using a Bash heredoc.
+- Wait for explicit permission before opening phone-harness.com on the phone
+  and starring the repo on GitHub. Leave an existing star alone. The user
+  handles sign-in. If declined, stop. Offer cloud once after the personal
+  demo. If the user chose cloud first, follow the cloud setup directly.
+- Prefer the checkout's setup guides and BetterMirroring downloads. For
+  stable installs see [downloads](https://github.com/phone-harness/phone-harness/tree/main/integrations/BetterMirroring#downloads),
+  [iPhone](https://github.com/phone-harness/phone-harness/blob/main/setup/ios.md), [Android](https://github.com/phone-harness/phone-harness/blob/main/setup/android.md),
   [Cloud](https://github.com/phone-harness/phone-harness/blob/main/setup/cloud.md), [API](https://github.com/phone-harness/phone-harness/blob/main/setup/api.md).
 
 ## Helpers
@@ -49,6 +75,9 @@ no hardware and is always the fallback.
 - `open_url(url)` - Open an https link in the phone's browser, whole. Cloud phones only for now.
 - `wake()` - Wake a cloud iPhone that is asleep or on its lock screen. No passcode is typed. Cloud iPhones only.
 - `push_file(path)` - Send a file to the phone; it opens in the phone's browser under its own name. Cloud phones only for now.
+- `send_imessage(to, text, wait=None)` - Send one iMessage from a cloud iPhone to one phone number or email address: text only, no SMS. Returns the message once the phone hands it to Messages, `'sent'`: not a failure, so never send it again to make sure. Its delivery shows after, in `list_imessages()` (`'delivered'`); `wait` (1 to 30 seconds) waits that long for it instead. Cloud iPhones only.
+- `list_imessages(limit=20, direction=None, since=None)` - A cloud iPhone's iMessages, newest first: what it sent and what has arrived. A reply shows up a few seconds after it reaches the phone. Cloud iPhones only.
+- `wait_for_imessage(phone=None, *, contains=None, pattern=None, since=None, timeout=120)` - Wait for the first inbound iMessage that matches, such as a one-time code, and return it; `TimeoutError` when none arrives in time. Take `since=time.time()` before the code is asked for. Cloud iPhones only.
 - `swipe(direction, distance=0.4, at=None)` - Flick. `direction` is finger motion: `"up"`, `"down"`, `"left"`, or `"right"`.
 - `scroll(direction="down", amount=0.3, at=None)` - Scroll. `direction` is the content to reveal: `"down"`, `"up"`, `"left"`, or `"right"`.
 - `scroll_screen(direction="down", amount=0.6, settle=2.5, moved_thresh=None, at=None)` - One scroll, then the text on screen before and after.
@@ -79,10 +108,11 @@ no hardware and is always the fallback.
 | **Cloud iPhone** - a second iPhone hosted by Phone Harness Cloud, not the one in the user's pocket; an iOS entry in the account catalog | `phone-harness cloud start` with its id, label, or `ios` when that is the only one | server-side OCR (`source: "pixels"`), from any OS | ops over HTTPS | Working method, then **Cloud iPhone** |
 | **Android on the desk** - USB or paired Wi-Fi | the harness finds it | accessibility tree (exact), Vision OCR fallback on a Mac | adb `input` | Working method, then **Android** |
 | **Personal iPhone** - the user's own phone, through the Mac's iPhone Mirroring window | the harness opens Mirroring and presses Connect; the user locks the phone | screenshots + Vision OCR | HID-level CGEvents into the window | Working method, then **iPhone** |
+| **Personal iPhone on Windows or Linux** | BetterMirroring with the phone unlocked | mirrored frames + local OCR | Bluetooth keyboard and touch | **Windows and Linux iPhone**, then Working method |
 
 **"My phone" means the personal one.** The personal iPhone and the cloud
 iPhone are two different devices with different apps and logins: the first is
-in the user's pocket and mirrored onto the Mac, the second lives in a data
+in the user's pocket and mirrored locally, the second lives in a data
 centre and is reached over HTTPS. When the user says "my phone", "my iPhone",
 or names an app they use, drive the personal iPhone. Use a cloud phone only
 when the user names it ("the cloud phone", `cloud start`) or the task is
@@ -96,7 +126,11 @@ phone is attached; while one is, scripts drive it regardless of the config
 default. `PHONE_HARNESS_PLATFORM=android` overrides per call. On a cloud
 iPhone any explicit platform selects a local backend; see **Cloud iPhone**.
 
-**When not to use any of them:** if the task is doable on the Mac or the web -
+For a personal iPhone on any supported OS, set `PHONE_HARNESS_PLATFORM=ios`
+for each personal script so an attached cloud phone cannot divert it.
+
+**When not to use any of them:** outside the agreed onboarding demo,
+if the task is doable on the Mac or the web -
 a website, an API, an app with a web equivalent - do it there and leave the
 phone alone. Use a phone when the task genuinely needs one: phone-only apps,
 things tied to a phone number or 2FA, checking how something looks on a phone.
@@ -175,8 +209,8 @@ PY
   password or a 2FA code; on a cloud phone, hand the controls over instead
   (`phone-harness cloud open`, below).
 - **The harness reconnects what it can; the rest is the user's.** On a
-  personal iPhone, start the task with `ensure_device()`: it opens iPhone
-  Mirroring if it is closed, presses the window's Connect once, and brings
+  personal iPhone on Mac, start day-to-day tasks with `ensure_device()`.
+  It opens iPhone Mirroring if closed, presses Connect once and brings
   the window to the front so the user can watch. Pairing, unlocking, tapping Allow,
   locking an iPhone that says "iPhone in Use" or "Timed Out", approving a
   cloud sign-in in the browser: when the harness still says the phone is not
@@ -303,6 +337,12 @@ disk save, and nothing on this phone for `cloud phone` to wipe.
 An Android session can stay up beside it. Target one with `--session SID`.
 `cloud use SID` only changes the terminal fallback.
 
+**Stealth mode.** `phone-harness cloud stealth [DEVICE] [on|off|status] [--json]`
+defaults to status. Use an id or label from `cloud ls`, or omit it for a
+single iPhone. Only an administrator can grant Stealth access. With access,
+`on` selects stealth and `off` selects normal. Check the active mode before
+reporting a live switch. A pending change applies to the next session.
+
 Length, `ls`, `watch`, and `stop` are the **Cloud phones** commands
 above. An iPhone session reports `billing_mode: disabled`: the subscription covers it, with no per-minute charge. Run scripts as
 plain `phone-harness` (with `--session` when you must pin one).
@@ -360,6 +400,7 @@ documents or decodes.
 | `focus.probe` | | an opaque snapshot. Local: `(True,)`. |
 | `focus.diff` | `before, after` | `{raised, stole_focus}`. Local: both false. |
 | `url.open` | `url` | app id. Opens an https link in the phone's browser, whole. Timeout 60s. |
+| `imessage.send` | `to, text, wait_seconds` | the message `{id, status, reason, characters, ...}`. One iMessage, text only, to one recipient; see **iMessage on a cloud iPhone**. `wait_seconds` is sent only when given: left out, the answer comes when the phone hands the message to Messages; 1 to 30 waits that long for the delivery, and 0 answers at once. Timeout `wait_seconds + 45` seconds, 75 with none. |
 | `tree` | | `[node]` where the device has one |
 | `raw` | backend-specific | host result |
 
@@ -384,6 +425,200 @@ On a local phone both raise `Unsupported` ("cloud phones only for
 now"). Links expire within fifteen minutes and with the session; the files
 are removed when the session ends. A link is a credential: do not paste one
 into notes or output.
+
+### iMessage on a cloud iPhone
+
+A cloud iPhone can send an iMessage, and keeps a history of what it sent and
+what arrived, with nobody driving the Messages app. It is **iMessage only**:
+there is no SMS, so a recipient who is not on iMessage gets nothing. Text
+only, 1 to 4,000 characters: no pictures, no group chats. Each send goes to
+one recipient, a phone number (`+14155550123`) or an email address. iMessage
+is off until it is asked for: Phone Harness switches it on for each phone on
+request, free.
+
+```bash
+phone-harness cloud imessage request DEVICE    # ask for iMessage on this phone, free
+phone-harness cloud imessage status DEVICE     # ready, requested, or what is missing; the sender, caps and use
+phone-harness cloud imessage setup DEVICE      # once it is on, before the first send
+phone-harness cloud imessage send DEVICE +14155550123 "On my way"
+phone-harness cloud imessage list DEVICE --inbound --limit 10    # replies, newest first
+phone-harness cloud imessage list DEVICE --follow                # each new inbound message as it arrives
+phone-harness cloud imessage watch DEVICE                        # the same, one line of JSON each, for a program
+phone-harness cloud imessage webhook DEVICE --url https://example.com/hooks/imessage
+phone-harness cloud imessage webhook test DEVICE                 # one signed test event, now
+```
+
+`DEVICE` is the iPhone's catalog id or label (`cloud ls`), or `ios` when the
+account has one iPhone; every command but `send` may then leave it out. Each
+takes `--json`, which prints what the API answered: the message, the
+messages, or the phone's iMessage status. A text that starts with a dash goes
+after a bare `--`. In a script, the helpers are for the iPhone the script is
+driving:
+
+```python
+m = send_imessage("+14155550123", "On my way")     # prints one line; returns the message
+if m["status"] in ("failed", "unknown"):           # "sent" is not a failure: never resend it
+    print(m["status"], m["reason"])
+for m in list_imessages(direction="inbound"):      # replies, newest first
+    if not m["own"]:
+        print(m["from"], m["text"])
+import time
+asked = time.time()                                # before the site is asked for its code
+# ... have the site text its one-time code to this phone ...
+m = wait_for_imessage(pattern=r"\b\d{6}\b", since=asked)    # the first that matches; TimeoutError after 120 s
+```
+
+- **Consent.** A message goes to a real person from a real phone number and
+  cannot be taken back. Send what the user asked for, to the recipient they
+  named, and ask before any send they did not ask for.
+- **What the phone needs first.** iMessage is switched on for each phone on
+  request, free: `phone-harness cloud imessage request DEVICE` asks for it
+  (`--note` says what it is for), and asking again while a request is
+  pending is the same request; `status` shows it pending, and since when.
+  Then Phone Harness switches iMessage on for the phone and puts four things
+  on it: the shortcuts PH Send, PH Setup and PH Receive, and the Messages
+  automation PH Hook. Nothing here does either. Nobody builds them, and a
+  script leaves them as they are. Until the switch is on, a send, a setup, a
+  webhook address and a test event answer `imessage_not_enabled`, while
+  `status` answers `not_enabled` and the history reads as empty; neither of
+  those is an error. Then run `phone-harness cloud imessage setup DEVICE`
+  once. It pairs the phone with the service, takes about five seconds (up to
+  about half a minute when the phone does not answer) and leaves the phone on
+  its Home Screen. Run it again when a send answers `imessage_needs_setup`; a
+  send never runs it for you. While setup runs, it waits for somebody to
+  answer a question iOS may ask on the phone's screen (Allow, or Always
+  Allow); answered in time, the same call succeeds. Phone Harness answers
+  these when it prepares a phone, so this is rare. A setup that fails says
+  why in the API's own words. A question nobody answered is for a person to
+  answer on the phone: `phone-harness cloud open`. Shortcuts that are missing
+  are for Phone Harness to put there: tell the user, and never try to build
+  them.
+- **Who it comes from.** Recipients see a message come from the phone's
+  number when the phone has an eSIM, and otherwise from the email address of
+  the phone's Apple Account. `status` says which, as `sender`, or that it
+  cannot tell while the phone's line cannot be read.
+- **A send needs a running session on that iPhone.** `cloud imessage send`
+  and `setup` start one when none is running, wait until it is ready, and
+  leave it running; they say so, with the `cloud stop` that ends it.
+  `send_imessage` uses the session the script is on, and sends only when that
+  phone lists the op: check `supports('imessage.send')`.
+- **Report the status as it is.** A send answers with a message,
+  `{id, status, reason, characters, to, text, ...}`, when the phone hands it
+  to Messages: `sent`, a few seconds in. Its delivery is reported after: the
+  same message, by its `id`, turns `delivered` in `list_imessages()` and
+  `cloud imessage list DEVICE --outbound` once that is seen. To wait for it
+  instead, `cloud imessage send --wait-for-delivery` answers once the message
+  is delivered, or after 30 seconds (`wait=` seconds in a script). Only
+  `delivered` was seen to arrive, and `sent` is not a failure:
+
+  | `status` | Means |
+  | --- | --- |
+  | `delivered` | Messages showed Delivered, or a read receipt, under it. |
+  | `sent` | The phone handed it to Messages, and no delivery has been seen. Not a failure: it may well have been delivered, and the history shows it `delivered` once that is seen. |
+  | `failed` | It did not go. `reason` says why. |
+  | `unknown` | The phone took the message and nothing more could be confirmed. It may have gone: never send it again blindly. |
+  | `queued`, `sending` | Still going: the phone has been asked, or has picked the message up. It is the answer to `wait=0`, and to a request repeated while the first is still in flight. Not a failure: the history says how it ended. |
+
+  Never send a `sent` message again to make sure: that is a second message
+  to a real person. `delivered` is said only of what was seen, so two kinds
+  of message stay `sent` although they may well have arrived. One is a text
+  this phone has sent before, to anybody, unless its delivery was seen
+  happening. The other is the first send on a phone, until iOS's one
+  question about opening the conversation is answered on it. Tell the user
+  it was sent: not "delivered", and not "failed".
+
+  The command exits 0 for `delivered`, `sent`, `queued` and `sending`, and 1
+  for `failed`, `unknown` and every refusal. After `unknown`, or an error that
+  says it is not known whether the message went, look before sending again:
+  `list_imessages(direction="outbound")` or `cloud imessage list DEVICE
+  --outbound` shows what the phone sent.
+- **Why one failed** (`reason`): `not_imessage` (Messages said Not Delivered
+  and the conversation is a text-message one: the recipient is not on
+  iMessage, and there is no SMS to fall back to), `not_delivered` (Messages
+  said Not Delivered), `phone_did_not_respond` (the phone never picked the
+  message up: asleep past waking, offline, or without a shortcut Phone
+  Harness puts on it; nothing was sent), `shortcut_failed` (the phone's host
+  could not start the shortcut; nothing was sent), `setup_incomplete` (the
+  phone stopped to ask a question before it took the message; nothing was
+  sent and nothing will be: a person answers it on the phone's screen, then
+  send again), `phone_needs_update` (the phone's host software is too old),
+  `unreadable` (Phone Harness could not read the message back to hand it to
+  the phone; nothing was sent: send it again). A reason that is not listed
+  is a failure too. Five failed sends in a row, of any reason, pause the
+  phone, and sends then answer `imessage_paused`: stop and tell the user.
+- **A send takes the phone's screen.** A send takes the phone's screen for a
+  few seconds, so do not drive that phone until the send returns, and read
+  the screen again afterwards. In a script, `wait=` is how many seconds to
+  wait for the delivery, 1 to 30, fractions allowed; `wait=0` answers as soon
+  as the phone has been asked. One message is sent at a time.
+- **Reading replies.** A reply is an inbound message:
+  `list_imessages(direction="inbound")`, or `cloud imessage list DEVICE
+  --inbound`. Each has `from` (a number, an email address, or a contact's name
+  when the sender is in the phone's Contacts), `text`, `received_at` and
+  `own`. `own` is true for the phone's own message coming back to it: skip
+  those, or a bot answers itself. Not every message arrives. iOS reports one
+  only if its text holds a space, a Latin vowel (a e i o u y, either
+  case, with or without an accent) or a digit; a lone "Hmm" or "k",
+  an emoji or a picture by itself never shows up, and neither does
+  text of any length in a language written without spaces, such as
+  Chinese, Japanese or Thai, unless it holds one of those. So
+  one missing reply does not mean nobody answered. A one-time code holds
+  digits, so it arrives. A reply is recorded about 3 seconds after it reaches
+  the phone: when polling for one, allow a few seconds and read again.
+  `since=` takes Unix seconds and returns only messages made after it, so
+  keep the newest `created_at` seen and pass it next time. Receiving needs no
+  session on the phone. The history holds what was sent through Phone Harness
+  and what arrived after setup, and nothing typed by hand on the phone. It is
+  kept 30 days unless the account set fewer; after that a message is erased
+  (`text` is None). An empty history is also what a phone answers when
+  iMessage is not switched on for it: `cloud imessage status DEVICE` says
+  which. While an arriving message is reported, iOS shows a banner at the top
+  of the phone's screen for a few seconds, and a script reading the screen
+  then sees it. With several iPhones on the account, `list_imessages` must
+  know which one the session is on: it does when this machine started the
+  session with `cloud start`, or once the script has sent a message. Otherwise
+  read it by name with `cloud imessage list DEVICE --json`.
+- **Waiting for a message.** `wait_for_imessage(contains=..., pattern=...,
+  since=..., timeout=120)` returns the first inbound message that matches,
+  such as a one-time code or a reply, and raises `TimeoutError` when none has
+  arrived in time. `contains` is text it holds, in any case; `pattern` is a
+  regular expression. Take `since = time.time()` before the code is asked
+  for and pass it: without it, only a message that was not in the history
+  when the call started counts, so a code that came first is missed. It
+  raises at once when nothing can arrive on the phone (iMessage not switched
+  on, or the phone not set up). `phone=` reads another iPhone by its catalog
+  id or label. From a shell, `phone-harness cloud imessage watch DEVICE`
+  prints each new inbound message once, oldest first, as it arrives, until
+  Ctrl-C or until what reads it goes away (`| head -n 1` waits for the next
+  one). Nothing has to be hosted: each read waits on the API until a message
+  arrives. stdout is JSON Lines and nothing else, for a script to read line
+  by line: one message a line, whole as the API gave it, written out as it
+  arrives, while notes and errors go to stderr. `watch` is `list --follow
+  --json`, and `phone-harness imessage ...` is short for `phone-harness
+  cloud imessage ...`. `--since` starts after a time, `--direction both`
+  adds what the phone sends, and `--interval` is the seconds between reads
+  when the API cannot wait for a message yet (3, and at least 1).
+- **Caps, for each phone.** 1,000 sends a day, 30 a minute to one recipient,
+  25 new contacts a day and 10 an hour. A new contact is an address the phone
+  has no message with. Over a cap the send answers `rate_limited`, with the
+  cap and how long to wait: never retry it in a loop; tell the user.
+  `cloud imessage status DEVICE` shows the caps in force and the use.
+- **A refusal sends nothing and says what to do.** In a script it is a
+  `RuntimeError` whose text is that sentence; `e.code` is the API's word
+  (`rate_limited`, `imessage_paused`, `imessage_needs_setup`, ...) and
+  `e.retry_after` the seconds it said to wait. `imessage_busy`, the service
+  being busy, is waited out and tried once more for you.
+- **Webhook.** `cloud imessage webhook DEVICE --url https://...` has every
+  inbound message POSTed to that address, once iMessage is switched on for
+  the phone. `--clear` stops it, and `--rotate` makes a new signing secret.
+  The secret is printed once, when it is made: hand it to the user, and do
+  not keep it in notes or output. `cloud imessage webhook test DEVICE` sends
+  the address one signed test event now (type `webhook.test`, with a made-up
+  message) and prints whether it was delivered, the HTTP status it answered
+  and how long it took; it exits 1 when it was not delivered, and says why.
+- **Telemetry is as for any run.** A script that sends or reads iMessages is
+  recorded like any script, the recipients and the text included. A signing
+  secret is not.
 
 ## Reserving a cloud phone
 
@@ -513,14 +748,54 @@ PY
   harness to connect some other paired or mDNS phone instead. When no
   primary is configured, a USB phone that is plugged in is still used.
 
+## Windows and Linux iPhone
+
+Use the native Windows CLI (outside WSL) or Linux CLI. Set
+`PHONE_HARNESS_PLATFORM=ios` for personal phone commands so they cannot
+go to an attached cloud phone or the Android default.
+
+1. Ask before downloading and starting BetterMirroring for agent control.
+   Explain that other programs running as the same computer user can see
+   and control the phone during the ten-minute session. Wait for approval
+   before diagnostics. If declined, stop.
+2. Check `phone-harness iphone --help` for `start`. If available, use the
+   installed CLI. If missing, follow **Older CLI** in the checkout's
+   `install.md` or the [older CLI instructions for stable installs](https://github.com/phone-harness/phone-harness/blob/main/install.md#older-cli).
+   With permission, download and unzip the matching launcher. With uv on
+   PATH, run only the command for this OS in the extracted folder.
+   Use `.\BetterMirroring-Windows.cmd --prepare` in Windows PowerShell or
+   `sh BetterMirroring-Linux.sh --prepare` on Linux. Stop on error or if
+   no verified archive path is printed.
+3. If prepared, replace `phone-harness` in **every** command for this iPhone
+   session with `uv tool run --python 3.12 --from "PATH_TO_ARCHIVE.zip" phone-harness`.
+   Use the exact printed path, quoted once, in all terminals. This includes
+   diagnostics, start, configuration and every helper script through the
+   demo. Pipe helper scripts to that same command without a subcommand.
+   Keep following this guide even if the archive's skill is older.
+4. Run `phone-harness doctor ios`. Reuse a ready session for the intended
+   phone and skip to verification. If disconnected, proceed only if the
+   Bluetooth and OCR checks pass.
+   Keep `phone-harness iphone start` running in another terminal.
+   `iphone preview` is for manual use and gives no agent access.
+5. On the same trusted Wi-Fi, have the user pair the unlocked iPhone
+   in Settings > Bluetooth and select the named receiver in
+   Control Center > Screen Mirroring. Check matching codes and use the
+   same phone for both.
+   For touch, keep it upright with Settings > Accessibility > Zoom on at 1x.
+6. Wait for **Ready**, then verify with `phone-harness doctor ios` and the
+   read-only proof above. Use mirrored image coordinates and a US English
+   keyboard layout. On completion, cancellation or failure, stop only the
+   receiver you started. Use Ctrl+C or have the user stop mirroring.
+
 ## iPhone (iPhone Mirroring)
 
 The Mac's iPhone Mirroring app renders the phone as a window; the harness
 captures that window and OCRs it with Vision for eyes, and posts HID-level
 events into it for hands. All coordinates are global macOS screen points.
 
-- **Start every task with `ensure_device()`.** It is the first call on every
-  phone, including iPhone Mirroring. It opens iPhone Mirroring
+- **For onboarding**, keep the physical iPhone locked. Have the user
+  connect the Mirroring window and clear any prompts before the proof.
+- **Start day-to-day tasks with `ensure_device()`.** It opens iPhone Mirroring
   if it is not running, brings the window to the front so the user sees what
   you see, presses the interstitial's Connect once through accessibility,
   and waits for the live stream. A phone that is in use shows up within
@@ -607,8 +882,7 @@ is a git checkout). A checkout of this repo uses its own
 that directory from the packaged defaults when it does not exist yet;
 an existing workspace is left as it is. To get a fresh default, delete
 the workspace folder; it is recreated on the next run. For setup or
-permission problems, read
-https://github.com/phone-harness/phone-harness/blob/main/install.md.
+permission problems, use the install guide in [Setup](#setup).
 
 ## Updates
 

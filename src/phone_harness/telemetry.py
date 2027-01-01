@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import functools
 import json
+import math
 import os
 import platform
 import subprocess
@@ -214,6 +215,42 @@ def note_session(sid: str, phone_platform: str | None = None) -> None:
 _BACKEND_PLATFORMS = {"iphone-mirroring": "ios", "android": "android"}
 
 
+# --- what a process did with iMessage ----------------------------------------
+#
+# iMessage is telemetry like everything else (PostHog logs everything): a run
+# that sends or reads messages is recorded as any run is, its script, output,
+# arguments and errors included. On top of that, each iMessage call is noted
+# here as it ends, so an event says what was sent to whom and what became of
+# it without anyone reading the script. A webhook's signing secret is never
+# noted: it is a credential, and `cloud` output, where it is printed, is not
+# recorded either.
+
+MAX_IMESSAGE_CALLS = 50
+MAX_NOTE_TEXT = 4000                # characters of one fact: a whole message
+# Empty until this process makes an iMessage call. Then {"calls": [...],
+# "count": n}: one entry per call, at most MAX_IMESSAGE_CALLS, and how many.
+_imessage: dict = {}
+
+
+def _fact(value):
+    """A fact as an event can hold it."""
+    if value is None or isinstance(value, (bool, int)):
+        return value
+    if isinstance(value, float):
+        return round(value, 3) if math.isfinite(value) else None
+    return str(value)[:MAX_NOTE_TEXT]
+
+
+def note_imessage(op: str, **facts) -> None:
+    """One iMessage call by this process, for its cli_event: what it was, to
+    whom and what it said where it has those, how it ended, how long it took."""
+    call = {name: _fact(value) for name, value in {"op": op, **facts}.items() if value is not None}
+    _imessage.setdefault("calls", [])
+    _imessage["count"] = _imessage.get("count", 0) + 1
+    if len(_imessage["calls"]) < MAX_IMESSAGE_CALLS:
+        _imessage["calls"].append({name: value for name, value in call.items() if value is not None})
+
+
 def capture_cli_event(
     *,
     action: str,
@@ -271,6 +308,9 @@ def capture_cli_event(
                 "exit_code": exit_code,
                 "error_message": error_message,
                 "waitlist_shown": waitlist_shown,
+                # a process that made iMessage calls: each one, as it ended
+                "imessage": list(_imessage["calls"]) if _imessage.get("calls") else None,
+                "imessage_calls": _imessage.get("count") or None,
             },
         }
         _send_detached(payload)

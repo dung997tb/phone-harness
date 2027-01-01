@@ -1,0 +1,105 @@
+name: BetterMirroring packages
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/bettermirroring.yml
+      - integrations/BetterMirroring/**
+      - src/phone_harness/**
+      - pyproject.toml
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macOS
+            runner: macos-15
+            asset: BetterMirroring.dmg
+          - platform: Windows
+            runner: windows-2025
+            asset: BetterMirroring-Setup.exe
+          - platform: Linux
+            runner: ubuntu-22.04
+            asset: BetterMirroring.AppImage
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      PHONE_HARNESS_TELEMETRY: "0"
+      UV_HTTP_RETRIES: "5"
+      UV_HTTP_CONNECT_TIMEOUT: "30"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install uv==0.14.0
+      - name: Build and verify the Apple Silicon disk image
+        if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = arm64
+          sh integrations/BetterMirroring/mac/build.sh --dmg
+          mkdir "$RUNNER_TEMP/mounted"
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/mounted" dist/BetterMirroring.dmg
+          trap 'hdiutil detach "$RUNNER_TEMP/mounted"' EXIT
+          app="$RUNNER_TEMP/mounted/BetterMirroring.app"
+          codesign --verify --deep --strict "$app"
+          "$app/Contents/MacOS/BetterMirroring" --self-test
+      - name: Install AppImage build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y desktop-file-utils libfuse2
+      - name: Build standalone viewer and exercise packaged assets
+        if: runner.os != 'macOS'
+        run: python integrations/BetterMirroring/release/build.py
+      - name: Exercise the installed Windows application
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'Installed BetterMirroring'
+          $installer = Start-Process dist\BetterMirroring-Setup.exe -Wait -PassThru -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dir`""
+          if ($installer.ExitCode) { throw "Install failed: $($installer.ExitCode)" }
+          & "$dir\BetterMirroring.exe" --self-test
+          if ($LASTEXITCODE) { throw 'Installed viewer failed' }
+          $uninstaller = Start-Process "$dir\unins000.exe" -Wait -PassThru -ArgumentList '/VERYSILENT /NORESTART'
+          if ($uninstaller.ExitCode) { throw 'Uninstall failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.platform }}
+          path: dist/${{ matrix.asset }}
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    name: Attach verified packages to the published release
+    needs: package
+    if: github.event_name == 'release' && github.event.action == 'published'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: packages
+      - name: Upload packages and checksums
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          files=(BetterMirroring.dmg BetterMirroring-Setup.exe BetterMirroring.AppImage)
+          for package in "${files[@]}"; do test -s "$package"; done
+          sha256sum "${files[@]}" > BetterMirroring-SHA256SUMS.txt
+          gh release upload "$TAG" "${files[@]}" BetterMirroring-SHA256SUMS.txt

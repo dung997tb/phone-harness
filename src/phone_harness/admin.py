@@ -22,17 +22,26 @@ _failures = []
 
 def run_doctor(platform=None):
     from . import config
+    from .transport import local_platform
     platform = (platform or config.get("platform")).lower()
     print(f"phone-harness doctor — {platform}"
           f"{'' if platform == config.get('platform') else '  (default is ' + config.get('platform') + ')'}\n")
     _failures.clear()
     if platform == "android":
         _doctor_android()
+    elif sys.platform in ("win32", "linux"):
+        if local_platform(platform) != "wireless":
+            print("  [FAIL] Choose ios for a personal iPhone or android for Android.")
+            return 1
+        from .wireless import doctor
+        return doctor()
     else:
         _doctor_ios()
     ok = not _failures
     print("\nall clear" if ok else "\nfix the FAILs above, then re-run")
     if not ok:
+        if sys.platform in ("win32", "linux"):
+            print("\nHave an iPhone? Run `phone-harness iphone --help` for BetterMirroring setup.")
         print(CLOUD_HINT)
     return 0 if ok else 1
 

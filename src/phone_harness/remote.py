@@ -128,15 +128,18 @@ class Remote(Backend):
             if err.get("unsupported"):
                 raise Unsupported(_plain_error(message, Unsupported)) from None
             if e.code == 404:
-                raise RuntimeError("the cloud phone session is gone or its grant expired; "
-                                   "`phone-harness cloud` shows whether it is still running") from None
-            # The host's `error` already includes its exception type
-            # ("RuntimeError: no installed app matches 'Notes'", or
-            # "CloudPhoneError: session … expired"). Raising that string
-            # as-is would print the type twice. A CloudPhoneError stays one,
-            # so a dead cloud phone is not reported as a plain RuntimeError.
-            error = _host_error(message)
-            error.status, error.code = e.code, err.get("code")     # for _locked
+                error = RuntimeError("the cloud phone session is gone or its grant expired; "
+                                     "`phone-harness cloud` shows whether it is still running")
+            else:
+                # The host's `error` already includes its exception type
+                # ("RuntimeError: no installed app matches 'Notes'", or
+                # "CloudPhoneError: session … expired"). Raising that string
+                # as-is would print the type twice. A CloudPhoneError stays one,
+                # so a dead cloud phone is not reported as a plain RuntimeError.
+                error = _host_error(message)
+            # What was answered: for _locked, and for a caller that reads a
+            # refusal's code and the fields beside it (imessage.py).
+            error.status, error.code, error.body = e.code, err.get("code"), err
             raise error from None
         except urllib.error.URLError as e:
             raise RuntimeError(f"could not reach the cloud phone: {e.reason}") from None
@@ -218,6 +221,19 @@ class Remote(Backend):
 
     def _url_open(self, url):
         return self._op("url.open", timeout=60, url=url)
+
+    def _imessage_send(self, to, text, wait_seconds=None):
+        # The service in front of the phone answers this one, and its 409s
+        # are its own: no session, a paused phone, a busy one. So this does
+        # not go through _op, which asks the phone its state after a 409 and
+        # would call any of those a locked screen (see _locked). The answer
+        # can take the whole wait, and the seconds the phone needs before it.
+        # With no wait given it answers when the phone hands the message to
+        # Messages; the timeout still allows for the longest wait, 30 seconds.
+        kw = {"to": to, "text": text, **({} if wait_seconds is None else {"wait_seconds": wait_seconds})}
+        answer = self._call("POST", "/op", {"op": "imessage.send", "kw": kw},
+                            timeout=(30 if wait_seconds is None else wait_seconds) + 45)
+        return answer.get("result") if isinstance(answer, dict) else None
 
     def _session_refocus(self):
         return None

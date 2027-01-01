@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="186" viewBox="0 0 340 93" font-family="Arial, sans-serif">
+  <title>In AssistiveTouch, open Devices, then Bluetooth Devices and tap your Mac’s name.</title>
+  <rect width="340" height="93" rx="15" fill="#e9ebe3"/>
+  <path stroke="#dfe1d8" d="M0 26h340M0 66h340M10 0v93M50 0v93M90 0v93M130 0v93M170 0v93M210 0v93M250 0v93M290 0v93M330 0v93"/>
+  <rect x="14" y="11" width="312" height="102" rx="22" fill="#20231e"/>
+  <rect x="17" y="14" width="306" height="99" rx="19" fill="#f4f4f8"/>
+  <path d="M37 26l-5 5 5 5" fill="none" stroke="#3175df" stroke-width="2" stroke-linecap="round"/>
+  <text x="42" y="35" font-size="12" fill="#3175df">Devices</text>
+  <text x="170" y="36" font-size="13" text-anchor="middle" font-weight="700" fill="#20231e">Bluetooth Devices</text>
+  <rect x="28" y="46" width="284" height="36" rx="11" fill="white" stroke="#ff4438" stroke-width="1.8"/>
+  <text x="41" y="69" font-size="14" fill="#20231e">MacBook Pro</text>
+  <path d="M288 60l5 5-5 5" fill="none" stroke="#888" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

@@ -38,12 +38,17 @@ copy Hermes installed, kept apart from a `phone-harness` command on `PATH`.
 
 phone-harness chooses the phone (an attached cloud phone, otherwise its
 default). To force the phone on this machine, export `PHONE_HARNESS_PLATFORM`
-as `ios` or `android` in the environment Hermes runs in. iPhone control needs
+as `ios` or `android` in the environment Hermes runs in. On macOS, personal iPhone control needs
 Accessibility and Screen Recording for the app that runs Hermes (the Hermes
 desktop app, or your terminal for `hermes` in a shell). Android needs adb; a
 cloud phone needs `phone-harness cloud login`. [install.md](../../install.md)
 covers each. A standard Hermes install does not put `phone-harness` on your
 PATH, so outside Hermes use `uvx phone-harness`.
+
+For a personal iPhone on Windows or Linux, use the
+[BetterMirroring CLI setup](../../setup/ios.md#windows-and-linux).
+The CLI version bundled with this plugin predates receiver support.
+Run personal iPhone commands through the separate CLI.
 
 ## Settings
 

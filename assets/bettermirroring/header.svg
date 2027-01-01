@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="104" viewBox="0 0 480 104"
+     role="img" aria-label="BetterMirroring by Phone Harness" font-family="Arial, Helvetica, sans-serif">
+  <title>BetterMirroring by Phone Harness</title>
+  <style>
+    text { fill: #20231e }
+    .credit { fill: #666b60 }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #ecede6 }
+      .credit { fill: #a3a69c }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .handset { transform-origin: 2.5px 6.5px; animation: ring 1.25s ease-in-out }
+      @keyframes ring {
+        30%, 100% { transform: rotate(0) }
+        65% { transform: rotate(-7deg) }
+      }
+    }
+  </style>
+  <g transform="translate(35 20) scale(4)" fill="#ff4438">
+    <path class="handset" d="M1 0h3v1H3v2H1v2H0V1h1zM4 1h1v2H4zM5 3h6v1H5zM11 1h1v2h-1zM12 0h3v1h1v4h-1V3h-2V1h-1zM1 5h3v2H1zM12 5h3v2h-3z"/>
+    <path fill-rule="evenodd" d="M5 7h6v1h1v1h1v4h2v3H1v-3h2V9h1V8h1zM7 11v2h2v-2z"/>
+  </g>
+  <text x="118" y="56" font-size="50" font-weight="bold" letter-spacing="-2.5">BetterMirroring</text>
+  <text x="120" y="82" font-size="19" class="credit">by Phone Harness</text>
+</svg>

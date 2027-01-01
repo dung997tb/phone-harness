@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="48"
+     role="img" aria-label="Download BetterMirroring for Windows" font-family="Arial, Helvetica, sans-serif">
+  <title>Download BetterMirroring for Windows</title>
+  <style>
+    svg { color: #f6f7f1 }
+    rect { fill: #20231e }
+    @media (prefers-color-scheme: dark) {
+      svg { color: #191c19 }
+      rect { fill: #ff4438 }
+    }
+    .mark { transform: translate(15%, 24px) scale(.75) }
+    text { transform: translate(28%, 0) }
+    .arrow { transform: translate(87%, 24px) scale(.8) }
+    @media (max-width: 154px) {
+      .arrow { display: none }
+      .mark { transform: translate(17%, 24px) scale(.65) }
+      text { transform: translate(33%, 0) }
+      .os { font-size: 15px }
+    }
+    @media (max-width: 118px) {
+      .mark { transform: translate(calc(50% - 10px), 14px) scale(.55) }
+      .arrow { display: inline; transform: translate(calc(50% + 12px), 14px) scale(.6) }
+      .cta { display: none }
+      .os { text-anchor: middle; font-size: 13px; transform: translate(50%, 3px) }
+    }
+  </style>
+  <rect width="100%" height="100%" rx="5"/>
+  <g fill="currentColor">
+    <g class="mark">
+      <path transform="scale(1.16) translate(-12 -12)" d="M0 0h11.25v11.25H0zm12.75 0H24v11.25H12.75zM0 12.75h11.25V24H0zm12.75 0H24V24H12.75z"/>
+    </g>
+    <text class="cta" y="18" font-size="11.5">Download for</text>
+    <text class="os" y="36" font-size="17" font-weight="bold" letter-spacing="-.35">Windows</text>
+    <path class="arrow" d="M0-10V3m-6-6 6 6 6-6M-9 4v5H9V4" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

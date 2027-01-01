@@ -48,9 +48,14 @@ uvx --from phone-harness==0.3.3 phone-harness cloud login
 
 Phone Harness chooses the phone: an attached cloud phone, otherwise its default.
 To force the phone on this machine, export `PHONE_HARNESS_PLATFORM` as `ios` or
-`android` in the environment the Gateway runs in. iPhone control needs
+`android` in the environment the Gateway runs in. On macOS, personal iPhone control needs
 Accessibility and Screen Recording for the app that runs the Gateway. Android
 needs adb. [install.md](../../install.md) covers each.
+
+For a personal iPhone on Windows or Linux, use the
+[BetterMirroring CLI setup](../../setup/ios.md#windows-and-linux).
+The CLI version bundled with this plugin predates receiver support.
+Run personal iPhone commands through the separate CLI.
 
 ## Which agents get the tool
 

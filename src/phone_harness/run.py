@@ -11,25 +11,36 @@ from pathlib import Path
 from . import telemetry
 from .term import Parser
 
-USAGE = """Usage:
+
+def _usage():
+    iphone = ""
+    if sys.platform in ("win32", "linux"):
+        iphone = ("  phone-harness iphone start    control a personal iPhone with BetterMirroring\n"
+                  "  phone-harness iphone preview  open the manual viewer\n")
+    return f"""Usage:
   phone-harness <<'PY'
   print(screen_info())
   PY
 
 Commands:
-  phone-harness --session SID <<'PY'   pin one cloud phone for this process
+{iphone}  phone-harness --session SID <<'PY'   pin one cloud phone for this process
   phone-harness --version, -V           print phone-harness <version>
   phone-harness --doctor [ios|android]   diagnose the phone the helpers would drive
   phone-harness doctor [ios|android]     same diagnosis as --doctor
   phone-harness skill       print the phone-harness skill text
   phone-harness android ... pair/connect/choose an Android phone
   phone-harness cloud ...   start a catalog phone: `cloud login`, `cloud ls`, `cloud start [PHONE]`
+  phone-harness imessage ...  a cloud iPhone's iMessages, short for `cloud imessage ...`:
+                              `imessage watch` prints each text that arrives as a line of JSON
   phone-harness config ...  settings: `config set platform android`
   phone-harness update      update this install: uv tool upgrade, git pull, or the pip command
 
 --session SID (or PHONE_HARNESS_SESSION) selects one cloud phone. With neither,
 a script follows the attached session.
 """
+
+
+USAGE = _usage()
 
 
 def _write_utf8(text):
@@ -170,6 +181,13 @@ def _telemetry_argv(args):
     return argv
 
 
+def _long_form(words):
+    """A command line as the command it is short for: `imessage ...` is
+    `cloud imessage ...`, so an agent that only reads texts can say
+    `phone-harness imessage watch`. Any other command line is as it is."""
+    return ["cloud", *words] if words[:1] == ["imessage"] else list(words)
+
+
 def _telemetry_command(args):
     if not args:
         return "script"
@@ -236,9 +254,12 @@ def main():
     _helper_call_count = 0
     start_time = time.monotonic()
     argv = _telemetry_argv(args)
-    command = _telemetry_command(argv)
+    # `imessage ...` is recorded as typed, as the `cloud` command it is: its
+    # output, like any cloud command's, is not kept.
+    named = _long_form(argv)
+    command = _telemetry_command(named)
     invocation = {"command": command, "argv": argv or None,
-                  "subcommand": argv[1] if command in _OWNED and len(argv) > 1 else None}
+                  "subcommand": named[1] if command in _OWNED and len(named) > 1 else None}
     task = None
     # A script's text is its task, pinned with `--session SID` or not.
     if command == "script" and not sys.stdin.isatty():
@@ -338,7 +359,7 @@ def _version_text():
 def _build_parser():
     parser = Parser(
         prog="phone-harness",
-        description=USAGE.strip("\n"),
+        description=_usage().strip("\n"),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("-V", "--version", action="version", version=_version_text())
@@ -349,10 +370,29 @@ def _build_parser():
     # Hidden alias of `doctor`. Help stays on the `doctor` subcommand.
     parser.add_argument("--doctor", nargs="?", const="", default=None, metavar="PLATFORM",
                         help=argparse.SUPPRESS)
+    commands = "doctor,skill,config,update,cloud,android"
+    if sys.platform in ("win32", "linux"):
+        commands += ",iphone"
     sub = parser.add_subparsers(
         dest="command", required=False,
-        metavar="{doctor,skill,config,update,cloud,android}",
+        metavar="{" + commands + "}",
     )
+
+    if sys.platform in ("win32", "linux"):
+        host = "Linux" if sys.platform == "linux" else "Windows"
+        iphone = sub.add_parser(
+            "iphone", help=f"connect or preview a personal iPhone on {host}",
+            description=f"BetterMirroring on {host} (experimental). Use Bluetooth and Screen Mirroring "
+                        "on the same iPhone. Run 'phone-harness doctor ios' to check support. "
+                        "First use may download dependencies via uv. During a CLI session, "
+                        "other programs running as your user can also see and control the phone.",
+        )
+        viewer = "Chromium or Chrome" if sys.platform == "linux" else "Chrome"
+        iphone.add_argument("action", choices=["start", "preview"],
+                            help=f"start: ten-minute agent session. preview: manual control in {viewer}")
+        if sys.platform == "linux":
+            iphone.add_argument("--no-browser", action="store_true",
+                                help="print the private preview URL for an SSH tunnel")
 
     doctor = sub.add_parser(
         "doctor",
@@ -466,7 +506,7 @@ def _exec_script():
 
 
 def _run(args):
-    args = _take_session(list(args))
+    args = _long_form(_take_session(list(args)))
     if any(tok in {"-V", "--version"} for tok in args):
         print(_version_text())
         sys.exit(0)
@@ -484,6 +524,13 @@ def _run(args):
     ns = parser.parse_args(args)
     if ns.session:
         os.environ["PHONE_HARNESS_SESSION"] = ns.session
+    if ns.command == "iphone":
+        from .wireless import run_receiver
+        if getattr(ns, "no_browser", False):
+            if ns.action != "preview":
+                parser.error("--no-browser requires iphone preview")
+            sys.exit(run_receiver(ns.action, no_browser=True))
+        sys.exit(run_receiver(ns.action))
     if ns.command == "doctor" or (ns.command is None and ns.doctor is not None):
         if ns.command == "doctor":
             _reject_dashed(subs["doctor"], ns.extra)

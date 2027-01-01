@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="208" viewBox="0 0 340 104" font-family="Arial, sans-serif">
+  <title>Turn Zoom on. If magnified, double-tap with three fingers to return to 1×.</title>
+  <rect width="340" height="104" rx="15" fill="#e9ebe3"/>
+  <path stroke="#dfe1d8" d="M0 32h340M0 72h340M10 0v104M50 0v104M90 0v104M130 0v104M170 0v104M210 0v104M250 0v104M290 0v104M330 0v104"/>
+  <rect x="14" y="13" width="183" height="104" rx="22" fill="#20231e"/>
+  <rect x="17" y="16" width="177" height="101" rx="19" fill="#f4f4f8"/>
+  <path d="M35 29l-5 5 5 5" fill="none" stroke="#3175df" stroke-width="2" stroke-linecap="round"/>
+  <text x="106" y="39" text-anchor="middle" font-size="13" font-weight="700" fill="#1a1c19">Zoom</text>
+  <rect x="25" y="49" width="161" height="40" rx="12" fill="white"/>
+  <text x="36" y="74" font-size="14" fill="#20231e">Zoom</text>
+  <rect x="139" y="58" width="37" height="22" rx="11" fill="#34c759"/>
+  <circle cx="165" cy="69" r="9" fill="white"/>
+  <rect x="135" y="54" width="45" height="30" rx="15" stroke="#ff4438" stroke-width="1.7" fill="none"/>
+  <g stroke="#ff4438" stroke-width="1.6" fill="none">
+    <circle cx="244" cy="35" r="9"/><circle cx="267" cy="29" r="9"/><circle cx="290" cy="35" r="9"/>
+  </g>
+  <g fill="#ff4438"><circle cx="244" cy="35" r="5"/><circle cx="267" cy="29" r="5"/><circle cx="290" cy="35" r="5"/></g>
+  <g text-anchor="middle" fill="#20231e">
+    <text x="267" y="61" font-size="12.5" font-weight="700">Double-tap</text>
+    <text x="267" y="84" font-size="21" font-weight="700">1×</text>
+  </g>
+</svg>

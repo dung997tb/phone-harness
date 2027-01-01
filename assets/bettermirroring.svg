@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="800" height="256" viewBox="24 0 800 256" font-family="Arial, Helvetica, sans-serif"
+     role="img" aria-labelledby="title desc">
+  <title id="title">BetterMirroring</title>
+  <desc id="desc">An iPhone mirrors Weather to a laptop over AirPlay. A click on the laptop travels back to the phone over Bluetooth.</desc>
+  <style>
+    .paper { fill: #f6f7f1 }
+    .ink { fill: #20231e }
+    .grid { stroke: #777e71; stroke-opacity: .12 }
+    .window { fill: #e2e5dc }
+    .bar { fill: #fcfdf9 }
+    .video { color: #3172cf }
+    .input { color: #e43528 }
+    @media (prefers-color-scheme: dark) {
+      .paper { fill: #191c19 }
+      .ink { fill: #e5e9df }
+      .grid { stroke: #a3a69c; stroke-opacity: .13 }
+      .window { fill: #232723 }
+      .bar { fill: #333733 }
+      .video { color: #71acff }
+      .input { color: #ff645a }
+    }
+    .pulse, .ring { opacity: 0 }
+    @media (prefers-reduced-motion: no-preference) {
+      .pulse { animation: travel 6s linear infinite }
+      .ring { animation: tap 6s ease-out infinite }
+      .phone { animation-delay: 1s }
+      .response { animation-delay: 1.4s }
+      @keyframes travel {
+        0%, 2% { opacity: 0; transform: translateX(0) }
+        5%, 14% { opacity: 1 }
+        17%, 100% { opacity: 0; transform: translateX(192px) }
+      }
+      @keyframes tap {
+        0% { opacity: 1; transform: scale(.1) }
+        10%, 100% { opacity: 0; transform: scale(1.6) }
+      }
+    }
+  </style>
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M0 32V0H32" class="grid" fill="none" stroke-width="2"/>
+    </pattern>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#1d62bc"/><stop offset=".63" stop-color="#71c1fe"/><stop offset="1" stop-color="#dcf2ff"/>
+    </linearGradient>
+    <linearGradient id="bezel" x2=".4" y2="1">
+      <stop stop-color="#b9bfbb"/><stop offset=".5" stop-color="#565a59"/><stop offset="1" stop-color="#909594"/>
+    </linearGradient>
+    <linearGradient id="base">
+      <stop stop-color="#8d918e"/><stop offset=".05" stop-color="#e0e3df"/>
+      <stop offset=".5" stop-color="#a6aba9"/><stop offset=".95" stop-color="#e0e3df"/><stop offset="1" stop-color="#8d918e"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-50%" width="140%" height="200%">
+      <feGaussianBlur stdDeviation="4"/>
+    </filter>
+    <g id="sun" stroke="#ffdd61" stroke-width="1.4" stroke-linecap="round">
+      <circle r="4" fill="#ffdd61"/>
+      <path d="M0-8v1.5M0 8v-1.5M-8 0h1.5M8 0H6.5M-5.7-5.7l1 1M5.7 5.7l-1-1M5.7-5.7l-1 1M-5.7 5.7l1-1"/>
+    </g>
+    <clipPath id="screen"><rect width="96" height="202" rx="16"/></clipPath>
+    <!-- The same Weather view appears on the iPhone and in the desktop window. -->
+    <g id="weather" clip-path="url(#screen)" fill="white" text-anchor="middle">
+      <rect width="96" height="202" fill="url(#sky)"/>
+      <rect x="34" y="4" width="28" height="7" rx="3.5" fill="#0a1016"/>
+      <text x="48" y="31" font-size="10">Cupertino</text>
+      <text x="51" y="61" font-size="31" letter-spacing="-1">72°</text>
+      <text x="48" y="74" font-size="8">Sunny</text>
+      <use xlink:href="#sun" transform="translate(66 98) scale(1.8)"/>
+      <path d="M0 112q8-20 23-6 11-3 14 6zM67 119q4-6 9-5 8-9 20-5v10z" fill="#fff" opacity=".8"/>
+      <path d="M0 120Q25 112 53 132Q69 141 96 146V202H0Z" fill="#3f976e"/>
+      <path d="M0 147Q22 141 49 129T96 122V202H0Z" fill="#78bf74"/>
+      <path d="M0 141Q27 127 59 142T96 154V202H0Z" fill="#15594f"/>
+      <rect x="6" y="145" width="84" height="38" rx="7" fill="#092e41" fill-opacity=".65"/>
+      <g font-size="6.5">
+        <text x="18" y="154">Now</text><text x="38" y="154">2 PM</text>
+        <text x="58" y="154">3 PM</text><text x="78" y="154">4 PM</text>
+        <use xlink:href="#sun" transform="translate(18 164) scale(.56)"/>
+        <use xlink:href="#sun" transform="translate(38 164) scale(.56)"/>
+        <use xlink:href="#sun" transform="translate(58 164) scale(.56)"/>
+        <use xlink:href="#sun" transform="translate(78 164) scale(.56)"/>
+        <text x="18" y="178">72°</text><text x="38" y="178">74°</text>
+        <text x="58" y="178">75°</text><text x="78" y="178">73°</text>
+      </g>
+      <rect x="31" y="196" width="34" height="2" rx="1"/>
+    </g>
+    <g id="arrow" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5">
+      <path d="M0 0H192m-9-8 9 8-9 8"/>
+      <circle r="3" fill="currentColor"/>
+    </g>
+  </defs>
+
+  <rect x="24" width="800" height="256" rx="14" class="paper"/>
+  <rect x="24" width="800" height="256" rx="14" fill="url(#grid)"/>
+  <g filter="url(#shadow)" opacity=".26">
+    <ellipse cx="135" cy="232" rx="54" ry="4"/>
+    <ellipse cx="595" cy="226" rx="163" ry="4"/>
+  </g>
+
+  <!-- iPhone -->
+  <rect x="82" y="22" width="106" height="212" rx="21" fill="#101112" stroke="url(#bezel)" stroke-width="2"/>
+  <path d="M80 64v9m0 8v14m0 6v14m110-34v23" stroke="#686f6d" stroke-width="2"/>
+  <use xlink:href="#weather" x="87" y="27"/>
+  <g transform="translate(145 191)">
+    <circle class="ring phone" r="14" stroke="white" stroke-width="2" fill="#ff4438"/>
+  </g>
+
+  <!-- One link carries the picture. The other carries input. -->
+  <g font-size="20" font-weight="bold" letter-spacing="-.6" class="ink">
+    <text x="301" y="88">AirPlay</text>
+    <text x="287" y="165">Bluetooth</text>
+  </g>
+  <g class="video">
+    <path d="M278 83h-4V70h20v13h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M277 88l7-9 7 9z" fill="currentColor"/>
+    <use xlink:href="#arrow" x="222" y="105"/>
+    <g transform="translate(222 105)"><circle class="pulse response" r="6" fill="currentColor"/></g>
+  </g>
+  <g class="input">
+    <path d="M264 152l13 11-7 5v-21l7 5-13 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <g transform="translate(414 182) scale(-1 1)">
+      <use xlink:href="#arrow"/>
+      <circle class="pulse" r="6" fill="currentColor"/>
+    </g>
+  </g>
+
+  <!-- Laptop -->
+  <rect x="450" y="32" width="290" height="186" rx="12" fill="#111310" stroke="url(#bezel)" stroke-width="2"/>
+  <rect x="456" y="38" width="278" height="174" rx="6" class="window"/>
+  <path d="M456 58V44q0-6 6-6h266q6 0 6 6v14Z" class="bar"/>
+  <circle cx="467" cy="48" r="3" fill="#ff6159"/>
+  <circle cx="477" cy="48" r="3" fill="#ffbf2f"/>
+  <circle cx="487" cy="48" r="3" fill="#32bf49"/>
+  <path transform="translate(548 42) scale(.75)" fill="#ff4438" d="M1 0h3v1H3v2H1v2H0V1h1zm3 1h1v2H4zm1 2h6v1H5zm6-2h1v2h-1zm1-1h3v1h1v4h-1V3h-2V1h-1zM1 5h3v2H1zm11 0h3v2h-3zM5 7h6v1h1v1h1v4h2v3H1v-3h2V9h1V8h1zm2 4v2h2v-2z" fill-rule="evenodd"/>
+  <text x="565" y="51.5" font-size="10.5" letter-spacing="-.3" font-weight="bold" class="ink">BetterMirroring</text>
+  <use xlink:href="#weather" transform="translate(561.4 64) scale(.7)"/>
+  <g transform="translate(602 179)">
+    <circle class="ring" r="14" fill="#ff4438" stroke="white" stroke-width="2"/>
+    <path d="M0 0l10 29 5-10 10 12 6-5-11-12 12-3Z" fill="#161815" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+  </g>
+  <path d="M424 217h342v3q-2 7-23 7H447q-21 0-23-7z" fill="url(#base)" stroke="#8e928d"/>
+  <path d="M566 217h58q-2 4-7 4h-44q-5 0-7-4" fill="#808683"/>
+</svg>

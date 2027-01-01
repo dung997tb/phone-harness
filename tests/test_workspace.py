@@ -223,6 +223,18 @@ class PackagedWorkspace(unittest.TestCase):
                      if n.startswith("phone_harness/agent_workspace/")]
         self.assertEqual(under, ["phone_harness/agent_workspace/agent_helpers.py"])
 
+    def test_the_wheel_ships_only_the_receiver_and_preview_runtime(self):
+        prefix = "phone_harness/wireless_iphone/"
+        with zipfile.ZipFile(self.wheel) as zf:
+            files = {name[len(prefix):] for name in zf.namelist() if name.startswith(prefix)}
+        self.assertEqual(files, {
+            "controls.py", "index.html", "windows_preview_audio.py", "watch.js", "watch.py",
+            "airplay.py", "digitizer.py", "gestures.py", "live.py", "navigation.py", "phone_ops.py",
+            "receiver.py", "reports.py", "tool_access.py", "windows_ble.py",
+            "windows_devices.py", "workspace.js",
+            "linux_receiver.py", "linux_ble.py", "linux_ocr.py",
+        })
+
     def test_an_installed_wheel_seeds_without_clobbering_edits(self):
         """Install the wheel with pip --target (no venv; CI images vary) and
         import it with only that tree on PYTHONPATH, so the checkout cannot
@@ -287,6 +299,9 @@ class PackagedWorkspace(unittest.TestCase):
             env = os.environ.copy()
             env["PYTHONPATH"] = str(target)
             env["HOME"] = str(home)
+            # Path.home() reads USERPROFILE on Windows. Keep the real profile out of this test.
+            if os.name == "nt":
+                env["USERPROFILE"] = str(home)
             env.pop("PH_AGENT_WORKSPACE", None)
             env.pop("XDG_DATA_HOME", None)
             env["PHONE_HARNESS_HOME"] = str(home / "state")

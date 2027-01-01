@@ -54,6 +54,11 @@ Run every script with the \`phone_exec\` tool: put the Python in \`code\` and pr
 back. Where the guide below shows \`phone-harness <<'PY'\`, the lines of that heredoc are the \`code\`.
 Each call asks the user first, unless they allowed this session.
 
+For a personal iPhone on Windows or Linux, use the separate CLI described in the
+[setup guide](https://github.com/phone-harness/phone-harness/blob/main/setup/ios.md#windows-and-linux).
+This plugin pins Phone Harness ${pin}, which predates BetterMirroring. Its
+\`phone_exec\` cannot drive a Windows or Linux receiver.
+
 There may be no \`phone-harness\` command on this machine. Run the guide's \`phone-harness cloud ...\`
 commands inside \`phone_exec\`, and add \`--no-watch\`, because a live view would open on the Gateway
 machine and not in front of the user:

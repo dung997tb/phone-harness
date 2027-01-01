@@ -73,6 +73,7 @@ class HelpAndFlags(unittest.TestCase):
             "start": "--for",
             "stop": "--all",
             "ls": "--json",
+            "stealth": "--json",
             "show": "--json",
             "use": "SID",
             "watch": "--print",
@@ -82,6 +83,7 @@ class HelpAndFlags(unittest.TestCase):
             "history": "--limit",
             "reserve": "--idempotency-key",
             "reservations": "--yes",
+            "imessage": "--wait-for-delivery",
         }
         for name, flag in cloud_cmds.items():
             help_out = _run("cloud", name, "--help")

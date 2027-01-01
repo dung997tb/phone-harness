@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Phone Harness</title>
+  <!-- Phone Harness pixel mark from ShawnPana's public Mac artwork/phone.svg (e5d6360). -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2016%2016%22%20shape-rendering%3D%22crispEdges%22%20fill%3D%22%23ff4438%22%3E%3Cpath%20d%3D%22M3%202h2v1H3zM11%202h2v1h-2zM2%203h2v1H2zM5%203h1v1H5zM10%203h1v1h-1zM12%203h2v1h-2zM2%204h1v1H2zM6%204h4v1H6zM13%204h1v1h-1zM2%205h1v1H2zM13%205h1v1h-1zM3%206h2v1H3zM11%206h2v1h-2zM6%207h4v1H6zM5%208h6v1H5zM4%209h8v1H4zM4%2010h3v2H4zM9%2010h3v2H9zM3%2012h10v2H3z%22%2F%3E%3C%2Fsvg%3E">
+  <style>
+    :root {
+      color-scheme:light dark;
+      --paper:light-dark(#f6f7f1,#191c19); --grid:light-dark(#eaebe5,#242824);
+      --ink:light-dark(#20231e,#e5e9df); --body:light-dark(#42473f,#c7cbc0);
+      --muted:light-dark(#62675e,#a7afa2); --line:light-dark(#c7cbc0,#454b41);
+      --soft:light-dark(#e9ece4,#2b3129); --surface:light-dark(white,#222621);
+      --hover:light-dark(#414d3d,#c9d4c1); --focus:light-dark(#aa3329,#ff8076);
+      --positive:light-dark(#36684c,#a5d1b3); --tint:light-dark(#e1ece1,#2b4032);
+      background:var(--paper); color:var(--ink); font:14px/1.45 "Segoe UI",Arial,sans-serif;
+    }
+    * { box-sizing:border-box }
+    [hidden] { display:none !important }
+    body { margin:0; height:100dvh; display:flex; flex-direction:column }
+    #phones { display:flex; flex:1; min-height:0 }
+    .pane { display:flex; flex-direction:column; flex:1 1 0; min-width:0; container-type:inline-size }
+    #phones.grid {
+      display:grid; gap:12px; padding:12px; overflow:auto; scrollbar-width:thin;
+      grid-template-columns:repeat(auto-fit,minmax(min(178px,calc((100% - 12px)/2)),1fr));
+      grid-auto-rows:minmax(252px,1fr);
+    }
+    @media (max-width:339px) { #phones.grid { grid-template-columns:100% } }
+    .pane.side {
+      background:var(--surface); border:1px solid var(--line); border-radius:16px;
+      padding:10px; box-shadow:0 1px 2px #20231e06;
+    }
+    .pane.side.focused { border-color:var(--positive); box-shadow:inset 0 0 0 1px var(--positive) }
+    #views {
+      display:flex; flex:none; height:42px; align-items:center; gap:5px; background:var(--soft);
+      box-shadow:inset 0 -1px var(--line); padding:0 8px 0 4px;
+    }
+    #views button { background:none; color:var(--ink); border:none; padding:0; font-size:12px }
+    #views button:focus-visible { outline-offset:-2px }
+    #views > button:hover,#views .closeTab:hover { background:var(--paper) }
+    #views #grid[aria-pressed=true] { color:var(--positive); background:var(--tint) }
+    #views .icon { width:18px; height:18px }
+    #tabs { display:flex; flex:1; height:100%; align-items:flex-end; overflow-x:auto; scrollbar-width:none; min-width:0 }
+    .tab {
+      position:relative; display:flex; align-items:center; gap:2px; padding:0 7px 0 12px;
+      flex:1 0 108px; max-width:160px; height:35px; border:1px solid transparent;
+      border-bottom:none; border-radius:11px 11px 0 0;
+    }
+    .tab:not(:last-child)::after { content:""; width:1px; height:16px; background:var(--line); position:absolute; right:-1px }
+    .tab:has([aria-pressed=true]) { background:var(--paper); border-color:var(--line) }
+    .tab:has([aria-pressed=true])::after,.tab:has(+ .tab [aria-pressed=true])::after { display:none }
+    .tab:not(:has([aria-pressed=true])):hover { background:var(--paper) }
+    #views .tabButton { flex:1; min-width:0; justify-content:flex-start; gap:6px; font-weight:500; color:var(--muted) }
+    #views .tabButton[aria-pressed=true] { color:var(--ink); font-weight:600 }
+    #views .closeTab { width:22px; height:22px; min-height:0; font:16px/1 Arial; border-radius:6px; color:var(--muted) }
+    #views .tab:has([aria-pressed=true]) .closeTab:hover { background:var(--soft) }
+    .tabName,#phoneLabel,#tileText { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+    .tabPhone { flex:none; width:10px; height:16px; border:1.4px solid currentColor; border-radius:3px; position:relative }
+    .tabPhone::after { content:""; position:absolute; bottom:1px; left:2px; right:2px; height:1px; background:currentColor }
+    .tabPhone.on { color:var(--positive); background:var(--tint) }
+    #tileTools,#tileStatus,#popBar { display:none }
+    :host(.side) #tileTools { display:flex; gap:6px; margin-bottom:9px }
+    :host(.side) #openTile { flex:1; min-width:0; min-height:28px; padding:0 8px }
+    :host(.side) #openTile svg { width:14px; height:14px }
+    #popOut { flex:none; padding:0 9px; font-size:12px; gap:5px }
+    #popOut .icon { width:16px; height:16px }
+    :host(.side) #popOut { min-height:28px }
+    @container (max-width:350px) {
+      #popOut span { display:none }
+      #popOut { padding:0 6px }
+    }
+    footer:has(#savePhone:not([hidden])) #popOut span { display:none }
+    footer:has(#savePhone:not([hidden])) #popOut { padding:0 6px }
+    :host(.floating) #popOut { display:none }
+    :host(.floating) #popBar {
+      display:flex; align-items:center; gap:9px; padding:6px 12px; background:var(--soft);
+      border-bottom:1px solid var(--line); font-size:13px; font-weight:600;
+    }
+    #popName { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+    #dock { min-height:29px; padding:0 10px; font-size:12px; flex:none }
+    .tabButton.away .tabPhone { width:14px; height:12px; border-radius:2px }
+    .tabButton.away .tabPhone::after { left:0; right:0; height:1px; top:2px }
+    .parked { align-items:center; justify-content:center; gap:7px; padding:14px; overflow:auto; text-align:center }
+    .parked .icon { width:32px; height:32px; color:var(--positive); stroke-width:1.5 }
+    .parked h3 { max-width:100%; overflow-wrap:anywhere }
+    .parked p { margin:0 0 8px; color:var(--muted); font-size:13px }
+    .parked button { flex:none }
+    #popError { position:fixed; bottom:16px; margin:auto; inset-inline:12px; max-width:410px;
+                border-radius:10px; background:var(--ink); color:var(--paper); padding:12px; text-align:center }
+    #popError:empty { display:none }
+    :host(.side) #tileStatus {
+      display:flex; align-items:center; justify-content:center; gap:6px; height:18px; margin-top:8px;
+      font-size:12px; font-weight:500; color:var(--muted);
+    }
+    :host(.side) #tileStatus::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--line) }
+    :host(.controlled) #tileStatus { color:var(--positive) }
+    :host(.controlled) #tileStatus::before { background:currentColor }
+    :host(.side) footer { display:none }
+    :host(.side) canvas { background:var(--surface) }
+    :host(.side) #waiting { padding:4px; background:none; scrollbar-width:thin }
+    :host(.side) .welcome { padding:0 }
+    :host(.side) .mark,:host(.side) #heading,:host(.side) #subtitle,:host(.side) #setupTarget,
+    :host(.side) #hint,:host(.side) #receiverActions,:host(.side) #instructions { display:none }
+    :host(.side) .receiver { border:0; box-shadow:none; margin:0 auto; padding:0; max-width:260px }
+    :host(.side) .receiver > div { flex-direction:column; justify-content:center; gap:3px; padding:6px 0 }
+    :host(.side) #name { text-align:center; font-size:14px }
+    :host(.side) #again { margin-top:12px; font-size:13px; min-width:0; min-height:34px; padding-inline:10px }
+    :host(.side) #info { font-size:12px; margin:4px 0 }
+    #emptyTile { display:none }
+    :host(.side) #emptyTile { display:block; color:var(--muted); font-size:13px }
+    #emptyTile .icon { display:block; width:32px; height:32px; margin:0 auto 10px; stroke-width:1.3 }
+    main { flex:1; min-height:0; position:relative }
+    #waiting {
+      position:absolute; inset:0; display:flex; overflow:auto; padding:16px; text-align:center;
+      background-image:linear-gradient(var(--grid) 1px, transparent 1px),
+                       linear-gradient(90deg,var(--grid) 1px, transparent 1px);
+      background-size:40px 40px; background-position:50% 0;
+    }
+    .welcome { width:min(100%,340px); margin:auto; padding-bottom:24px }
+    .mark { display:block; width:clamp(78px,28vw,112px); margin:0 auto 9px; fill:#ff4438 }
+    .icon { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.8;
+            stroke-linejoin:round; stroke-linecap:round; flex:none }
+    h1,h2 { margin:0; font-family:Arial,sans-serif; line-height:1.14; letter-spacing:-.044em; text-wrap:balance }
+    h1 { font-size:clamp(22px,8.6vw,32px) }
+    h2 { font-size:23px }
+    h3 { font-size:15px; margin:0; letter-spacing:-.02em }
+    p { margin:10px 0 0; color:var(--body); text-wrap:pretty }
+    #info { color:var(--muted); text-wrap:balance }
+    #subtitle { margin:4px 0 0; font-size:16px; color:var(--muted); font-weight:500 }
+    #setupTarget { margin:22px auto 0; max-width:316px; font-size:13px }
+    #setupTarget > div { display:flex; align-items:center; justify-content:space-between; gap:10px }
+    #setupTarget select { width:58%; margin:0; font-size:13px; font-weight:500; padding:6px 8px }
+    #setupTarget p,#instructions { font-size:12px; color:var(--muted) }
+    #instructions { margin-top:20px }
+    #steps .receiver { margin-top:9px }
+    #receiverActions:not(:empty) { display:block; border-top:1px solid var(--grid); padding:12px 0 16px }
+    #receiverActions:empty { display:none }
+    #receiverActions #actions { display:flex; flex-direction:column; gap:10px; margin:0; align-items:stretch }
+    #receiverActions #tip { text-align:center; line-height:1.4 }
+    #receiverActions #action { min-height:37px }
+    strong { font-weight:600; color:var(--ink) }
+    button {
+      display:inline-flex; align-items:center; justify-content:center; gap:7px;
+      font:600 13px/1.2 "Segoe UI",Arial,sans-serif; color:inherit; cursor:pointer;
+      min-height:32px; padding:0 13px; background:var(--surface);
+      border:1px solid var(--line); border-radius:8px;
+    }
+    button:hover:enabled { background:var(--soft) }
+    button:focus-visible, label:has(input:focus-visible) { outline:2px solid var(--focus); outline-offset:2px }
+    button:disabled { opacity:.58; cursor:default }
+    .primary { background:var(--ink); color:var(--paper); border-color:transparent }
+    .primary:hover:enabled { background:var(--hover) }
+    .text,.symbol { border:0; background:none; color:var(--muted); padding:0 }
+    .symbol { width:32px; color:var(--ink); flex:none }
+    .symbol .icon { width:20px; height:20px }
+    .text:hover:enabled { background:none; color:var(--ink); text-decoration:underline; text-underline-offset:3px }
+    #again { margin-top:24px; min-height:42px; min-width:152px; font-size:15px; gap:10px }
+    #again .icon { stroke-width:2.2 }
+    .receiver {
+      margin:24px auto 0; max-width:316px; padding:0 16px; border:1px solid var(--line);
+      border-radius:16px; text-align:left; font-size:13px; color:var(--muted);
+      background:var(--surface); box-shadow:0 2px 3px #20231e06;
+    }
+    .receiver > div { position:relative; min-height:47px; display:flex; align-items:center;
+                      justify-content:space-between; gap:10px }
+    .destination { padding:8px 0; border-bottom:1px solid var(--grid) }
+    #name { font-size:15px; text-align:right; overflow-wrap:anywhere }
+    #codeButton { font-weight:400 }
+    #codeButton::after { content:""; position:absolute; inset:0 }
+    #pin,.mask { color:var(--ink); font:600 17px/1.2 Consolas,monospace; letter-spacing:.16em }
+    .mask { font-size:14px; color:var(--muted) }
+    #codeButton[aria-expanded="true"] ~ .mask { display:none }
+    #hint { font-weight:500; margin-top:8px }
+    canvas { display:block; width:100%; height:100%; object-fit:contain; background:var(--paper);
+             touch-action:none; user-select:none; outline:0; cursor:pointer }
+    canvas.live { cursor:default }
+    footer { border-top:1px solid var(--line); padding:8px 14px 9px; font-size:12px; color:var(--muted) }
+    footer > div { display:flex; align-items:center; gap:8px }
+    footer button { color:var(--ink) }
+    #status { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500 }
+    #detailsButton { width:25px; margin-left:-6px; color:var(--muted) }
+    #detailsButton .icon { width:16px; height:16px }
+    #stop { color:light-dark(#c93026,#ff766c) }
+    .spacer { flex:1 }
+    #savePhone,#devices { flex:none; padding-inline:11px; min-height:32px }
+    #devices svg { width:16px }
+    #add svg { width:18px }
+    #actions { margin-top:6px; justify-content:space-between }
+    #action { min-width:137px }
+    #home { min-width:82px }
+    #tip { line-height:1.25; text-wrap:balance }
+    dialog {
+      font:inherit; color:inherit; padding:22px; margin:auto; width:min(340px,calc(100% - 24px));
+      border:1px solid var(--line); border-radius:16px; background:var(--paper);
+      box-shadow:0 14px 42px #0003; overflow-wrap:anywhere;
+    }
+    dialog::backdrop { background:#0e100d70 }
+    #directory {
+      position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none;
+      padding:0; margin:0; border:0; border-radius:0; box-shadow:none; scrollbar-width:thin;
+    }
+    .book { max-width:582px; padding:0 16px 16px; margin:auto }
+    #directory header { position:sticky; top:0; background:var(--paper); padding:18px 0 12px; gap:8px }
+    #directory header h2 { margin-right:auto; font-size:23px; letter-spacing:-.035em }
+    #directory header button { margin:0 }
+    #directory .explanation { margin:0 0 16px; font-size:13px; color:var(--muted) }
+    #directory #findDevice { margin:0 0 12px }
+    .deviceCard { padding:12px 15px; margin:0 0 12px; background:var(--surface); border:1px solid var(--line); border-radius:16px }
+    .deviceName { display:flex; align-items:center; justify-content:space-between; gap:10px }
+    .deviceName h3 { font-weight:600 }
+    .deviceName button { flex:none; min-width:94px; padding:0 10px }
+    .deviceCard table { width:100%; margin-top:6px; text-align:left; font-size:13px; border-spacing:0; table-layout:fixed }
+    .deviceCard th,.deviceCard td { padding:5px 0; font-weight:500; vertical-align:middle }
+    .deviceCard thead th { font-size:12px; color:var(--muted); font-weight:600 }
+    .deviceCard tbody th { font-weight:600 }
+    .deviceCard td { color:var(--muted); padding-right:4px }
+    .deviceCard .now { color:var(--positive); font-weight:600 }
+    .deviceCard .past { color:var(--ink) }
+    .deviceCard tr + tr > * { border-top:1px solid var(--grid) }
+    .deviceCard .manage { width:34%; padding:0 5px 0 0 }
+    .manage button { min-height:26px; font-size:12px; padding-inline:8px }
+    .manage .text { padding:0; margin-right:10px }
+    #emptyDirectory { text-align:center; margin-top:clamp(24px,15vh,160px) }
+    #emptyDirectory p { font-size:13px; color:var(--muted); margin:6px auto; max-width:270px }
+    #emptyDirectory svg { width:38px; height:38px; stroke-width:1.3; color:var(--muted); margin-bottom:8px }
+    .buttons,.targetHeading { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+    #targetNote { font-size:12px; color:var(--muted); margin-top:3px }
+    .buttons { margin-top:18px; justify-content:flex-end }
+    input[type="text"],input[type="search"],select { font:inherit; color:inherit; padding:8px 10px;
+      border:1px solid var(--line); border-radius:8px; background:var(--surface); width:100%; margin-top:8px }
+    .error { color:var(--focus); font-size:13px }
+    .error:empty { display:none }
+    #directoryError { margin-bottom:12px }
+    #control { text-align:center; padding-bottom:13px }
+    #control .mark { width:54px }
+    #control button { width:100%; min-height:38px; margin-top:6px; font-size:14px }
+    #control #enable { margin-top:18px }
+    .targetHeading { margin-top:13px; font-size:13px; justify-content:space-between }
+    #control #refreshTargets { width:auto; font-size:12px; min-height:24px; margin:0 }
+    #control select { margin-top:4px; font-size:13px }
+    #targetNote { text-align:left }
+    #details h2 { font-size:20px }
+    dl { margin:18px 0; font-size:13px }
+    dl div { display:flex; justify-content:space-between; gap:8px; padding:9px 0; border-bottom:1px solid var(--line) }
+    dt { color:var(--muted); flex:none }
+    dd { text-align:right; margin:0; font-weight:600 }
+    #details p { font-size:13px }
+    #details form { text-align:right; margin-top:18px }
+    #settings { width:min(410px,calc(100% - 20px)); padding:0; overflow:hidden }
+    #settings[open] { display:flex; flex-direction:column; max-height:min(468px,calc(100% - 30px)) }
+    header { display:flex; gap:10px; align-items:center; padding:18px 20px 14px }
+    header .mark { width:40px; margin:0 }
+    header h2 { font:600 17px/1.3 "Segoe UI",sans-serif; letter-spacing:-.02em }
+    header p { font-size:12px; color:var(--muted); margin:0 }
+    header button { margin-left:auto }
+    nav { border-bottom:1px solid var(--line); padding:0 20px; display:flex; gap:22px }
+    nav button { border-radius:0; height:39px; font-size:14px; margin-bottom:-1px; border-bottom:2px solid transparent }
+    nav button[aria-selected=true] { border-color:var(--ink); color:var(--ink) }
+    [role=tabpanel] { overflow:auto; padding:22px 20px; scrollbar-width:thin; scrollbar-color:var(--line) transparent }
+    [role=tabpanel] p { margin:7px 0 0 }
+    fieldset { padding:0; margin:0; border:0; min-width:0 }
+    legend { padding:0; font-weight:600; font-size:15px }
+    .choices { margin:12px 0 10px; display:flex; gap:5px }
+    label { flex:1; display:flex; justify-content:center; align-items:center; font-weight:600;
+            border-radius:8px; border:1px solid var(--line); background:var(--surface); gap:6px;
+            font-size:13px; padding:10px 0; cursor:pointer }
+    label:hover { background:var(--soft) }
+    label:has(:checked) { color:var(--paper); background:var(--ink); border-color:var(--ink) }
+    label input { position:absolute; opacity:0; width:1px; height:1px }
+    fieldset p { color:var(--muted); font-size:13px }
+    #setup svg { width:100%; height:auto; display:block; margin-top:14px; border-radius:14px }
+    #setup h3:not(:first-child) { margin-top:22px }
+    @container (max-width:389px) {
+      h1 { font-size:clamp(21px,8cqw,30px) }
+      #devices { padding-inline:6px }
+      footer { padding-inline:8px }
+      footer > div { gap:4px }
+      #action,#home { min-width:auto; padding-inline:9px }
+      #detailsButton { margin-left:0 }
+    }
+    @container (max-width:290px) {
+      footer > div { flex-wrap:wrap }
+      #status { max-width:calc(100% - 44px) }
+      #tip { flex:1 }
+      .receiver > div { flex-wrap:wrap; gap:4px }
+      #waiting { padding:10px }
+    }
+    @media (max-height:540px) {
+      .welcome { padding-bottom:0 }
+      .welcome .mark { width:64px; margin-bottom:6px }
+      .receiver { margin-top:14px }
+    }
+    @media (max-width:360px) {
+      footer { padding-inline:8px }
+      footer > div { gap:4px }
+      #detailsButton { margin-left:0 }
+      #action { min-width:auto; padding-inline:9px }
+      #directory header button { padding-inline:8px }
+      .book { padding-inline:10px }
+      .deviceCard { padding:10px }
+      .deviceCard table { font-size:12px }
+      .manage button { padding-inline:5px }
+      label { flex-direction:column; gap:3px }
+      header,[role=tabpanel] { padding-inline:14px }
+    }
+  </style>
+  <script src="/workspace.js" defer></script>
+  <script src="/watch.js" defer></script>
+</head>
+<body>
+  <div id="views" role="group" aria-label="Preview layout" hidden>
+    <div id="tabs"></div>
+    <button id="library" class="symbol" aria-label="Devices" title="Devices">
+      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/></svg>
+    </button>
+    <button id="grid" class="symbol" aria-controls="phones" aria-label="Grid" aria-pressed="false" title="Show all iPhones">
+      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+    </button>
+    <button id="new" class="symbol" aria-label="Add iPhone" title="Add iPhone">
+      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>
+    </button>
+  </div>
+  <div id="phones"></div>
+  <div id="popError" role="alert"></div>
+  <template id="parkedPhone">
+    <section class="pane parked">
+      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 9h20M6 6.5h.2M9 6.5h.2"/></svg>
+      <h3></h3>
+      <p>Open in a separate window</p>
+      <button class="primary">Show Window</button>
+      <button class="text">Return to Grid</button>
+    </section>
+  </template>
+  <dialog id="directory" aria-labelledby="devicesTitle">
+    <div class="book">
+      <header>
+        <h2 id="devicesTitle">Devices</h2>
+        <button id="addDevice"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>Connect</button>
+        <button id="doneDevices" autofocus>Done</button>
+      </header>
+      <p class="explanation">Setup shows what you’ve used before. Now shows which connections are active.</p>
+      <p class="error" id="directoryError" role="alert"></p>
+      <input type="search" id="findDevice" placeholder="Search phones" aria-label="Search phones" hidden>
+      <div id="openPhones"></div>
+      <div id="savedPhones"></div>
+      <section id="emptyDirectory" hidden>
+        <svg class="icon" aria-hidden="true" viewBox="0 0 32 32"><rect x="8" y="2" width="16" height="28" rx="4"/><path d="M14 26h4M14 5h4"/></svg>
+        <h3 id="emptyTitle"></h3>
+        <p id="emptyHint"></p>
+      </section>
+    </div>
+  </dialog>
+  <template id="deviceCard">
+    <article class="deviceCard">
+      <div class="deviceName"><h3></h3></div>
+      <table>
+        <thead><tr><td class="manage"></td><th scope="col">Setup</th><th scope="col">Now</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Viewing</th><td></td><td></td></tr>
+          <tr><th scope="row">Control</th><td></td><td></td></tr>
+        </tbody>
+      </table>
+    </article>
+  </template>
+  <dialog id="editDevice" aria-labelledby="editTitle">
+    <form id="editForm">
+      <h2 id="editTitle"></h2>
+      <p id="editHint"></p>
+      <input id="deviceName" type="text" aria-label="Phone name" placeholder="Phone name" maxlength="40" autocomplete="off">
+      <p class="error" role="alert" id="editError"></p>
+      <div class="buttons"><button type="button" id="cancelEdit">Cancel</button><button class="primary" id="confirmEdit">Save</button></div>
+    </form>
+  </dialog>
+  <template id="preview">
+  <svg width="0" height="0" aria-hidden="true">
+    <defs>
+        <path id="phone" d="M3 2h2v1H3zM11 2h2v1h-2zM2 3h2v1H2zM5 3h1v1H5zM10 3h1v1h-1zM12 3h2v1h-2zM2 4h1v1H2zM6 4h4v1H6zM13 4h1v1h-1zM2 5h1v1H2zM13 5h1v1h-1zM3 6h2v1H3zM11 6h2v1h-2zM6 7h4v1H6zM5 8h6v1H5zM4 9h8v1H4zM4 10h3v2H4zM9 10h3v2H9zM3 12h10v2H3z"/>
+      <path id="arrow" d="M4 12h16m-7-7 7 7-7 7"/>
+      <path id="restart" d="M20 10a8 8 0 1 0 0 5m0-11v6h-6"/>
+      <path id="gear" d="M9.5 4 10 2h4l.5 2 2.2 1.3 2.2-.6 2 3.5-1.6 1.6v4.4l1.6 1.6-2 3.5-2.2-.6-2.2 1.3-.5 2h-4l-.5-2-2.2-1.3-2.2.6-2-3.5 1.6-1.6V9.8L3.1 8.2l2-3.5 2.2.6Z M15.5 12a3.5 3.5 0 1 0-7 0 3.5 3.5 0 1 0 7 0"/>
+      <g id="infoIcon"><circle cx="12" cy="12" r="9.5"/><path d="M12 16v-5m0-4v.3"/></g>
+      <path id="house" d="M3 11 12 3l9 8m-16-1v10h5v-6h4v6h5V10"/>
+      <g id="systemIcon"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18z"/></g>
+      <g id="lightIcon"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+      <path id="darkIcon" d="M20.5 14A9 9 0 1 1 10 3.5 7.6 7.6 0 0 0 20.5 14Z"/>
+    </defs>
+  </svg>
+  <div id="popBar">
+    <span class="tabPhone" aria-hidden="true"></span><span id="popName"></span>
+    <button id="dock" title="Return this phone to the main window">
+      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 6 4 12l6 6M4 12h11a5 5 0 0 0 5-5V4"/></svg>Return to Grid
+    </button>
+  </div>
+  <div id="tileTools">
+    <button id="openTile"><span id="phoneLabel"></span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+  </div>
+  <main>
+    <section id="waiting" aria-labelledby="heading">
+      <div class="welcome">
+        <svg class="mark" aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><use href="#phone"/></svg>
+        <h1 id="heading">Phone Harness</h1>
+        <p id="subtitle">Mirror your iPhone</p>
+        <div id="emptyTile">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 32 32"><rect x="8" y="2" width="16" height="28" rx="4"/><path d="M14 26h4M14 5h4"/></svg>
+          <span id="emptyLabel">No active session</span>
+        </div>
+        <p id="info" hidden></p>
+        <div id="steps" hidden>
+          <p id="instructions">On iPhone, open Control Center → Screen Mirroring</p>
+          <div class="receiver">
+            <div class="destination"><span>Receiver</span><strong id="name"></strong></div>
+            <div>
+              <button class="text" id="codeButton" aria-controls="pin" aria-expanded="false">Show AirPlay code</button>
+              <span class="mask" aria-hidden="true">••••</span>
+              <output id="pin" hidden></output>
+            </div>
+            <div id="receiverActions"></div>
+          </div>
+          <button class="text" id="hint">How to connect your iPhone</button>
+        </div>
+        <button class="primary" id="again" title="Start Session" disabled>
+          <span id="startLabel">Connect iPhone</span>
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use id="startIcon" href="#arrow"/></svg>
+        </button>
+        <div id="setupTarget" hidden>
+          <div>
+            <strong>Bluetooth control</strong>
+            <select id="savedTarget" aria-label="Saved Bluetooth target"></select>
+          </div>
+          <p id="savedHint">You can choose a phone after connecting.</p>
+        </div>
+      </div>
+    </section>
+    <canvas id="video" tabindex="0" aria-label="Live iPhone screen. Click or press Enter for control." hidden></canvas>
+  </main>
+  <div id="tileStatus" role="status"><span id="tileText"></span></div>
+  <footer>
+    <div>
+      <span id="status" role="status">Opening…</span>
+      <button id="detailsButton" class="symbol" title="Connection details" aria-label="Connection details" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#infoIcon"/></svg></button>
+      <span class="spacer"></span>
+      <button id="savePhone" class="primary" hidden>Save Phone</button>
+      <button id="stop" class="symbol" aria-label="Stop Session" title="Stop Session" hidden>
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2v10M7 5a9 9 0 1 0 10 0"/></svg>
+      </button>
+      <button id="devices" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/></svg>Devices</button>
+      <button id="add" class="symbol" aria-label="Add iPhone" title="Add iPhone" disabled>
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>
+      </button>
+      <button id="popOut" title="Pop Out" aria-label="Pop Out">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M11 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M10 14 21 3M14 3h7v7"/></svg>
+        <span>Pop Out</span>
+      </button>
+      <button id="gearButton" class="symbol" title="Settings (Ctrl+,)" aria-label="Settings" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#gear"/></svg></button>
+    </div>
+    <div id="actions" hidden>
+      <span id="tip"></span>
+      <button id="home" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#house"/></svg>Home</button>
+      <button id="action">Pair for Control</button>
+    </div>
+  </footer>
+  <dialog id="control" aria-labelledby="question" aria-describedby="help">
+    <svg class="mark" aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><use href="#phone"/></svg>
+    <h2 id="question">Control this iPhone?</h2>
+    <div class="targetHeading"><strong>Bluetooth target</strong><button id="refreshTargets" class="text">Refresh</button></div>
+    <input id="findTarget" type="search" aria-label="Filter Bluetooth targets" placeholder="Filter by name or ID" hidden>
+    <select id="target" aria-label="Bluetooth target"></select>
+    <p id="targetNote"></p>
+    <p id="targetError" class="error" role="alert"></p>
+    <p id="help" role="status"></p>
+    <button id="enable" class="primary" disabled>Enable Control</button>
+    <button id="guide" class="text">Open setup guide</button>
+    <button id="cancel" class="text">View only</button>
+  </dialog>
+  <dialog id="details" aria-labelledby="detailsTitle">
+    <h2 id="detailsTitle">Connection details</h2>
+    <dl>
+      <div><dt>Receiver</dt><dd id="receiverName"></dd></div>
+      <div><dt>Video</dt><dd id="picture"></dd></div>
+      <div><dt>Windows PC</dt><dd id="pc"></dd></div>
+      <div><dt>Bluetooth</dt><dd id="bluetooth"></dd></div>
+      <div><dt>Audio</dt><dd id="output">Mute</dd></div>
+    </dl>
+    <p>Use the same iPhone for mirroring and control. Stop Session closes both connections.</p>
+    <form method="dialog"><button>Done</button></form>
+  </dialog>
+  <dialog id="settings" aria-labelledby="settingsTitle">
+    <header>
+      <svg class="mark" aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><use href="#phone"/></svg>
+      <div><h2 id="settingsTitle">Settings</h2><p>Phone Harness</p></div>
+      <button id="done">Done</button>
+    </header>
+    <nav role="tablist" aria-label="Settings">
+      <button class="text" role="tab" aria-selected="true" id="prefsTab" aria-controls="preferences">Preferences</button>
+      <button class="text" role="tab" aria-selected="false" id="setupTab" aria-controls="setup" tabindex="-1">Setup</button>
+    </nav>
+    <section id="preferences" role="tabpanel" aria-labelledby="prefsTab">
+      <fieldset>
+        <legend>Appearance</legend>
+        <div class="choices">
+          <label><input type="radio" name="theme" value="system"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#systemIcon"/></svg>System</label>
+          <label><input type="radio" name="theme" value="light"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#lightIcon"/></svg>Light</label>
+          <label><input type="radio" name="theme" value="dark"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#darkIcon"/></svg>Dark</label>
+        </div>
+        <p>System follows your Windows appearance.</p>
+      </fieldset>
+      <p id="unsaved" role="alert" hidden>Settings will only apply to this window. Windows couldn’t save them.</p>
+    </section>
+    <section id="setup" role="tabpanel" aria-labelledby="setupTab" tabindex="0" hidden>
+      <h3>1. Start a session</h3>
+      <p>Connect your PC and iPhone to the same trusted Wi-Fi network. Click <strong>Connect iPhone</strong> in Phone Harness.</p>
+      <h3>2. Mirror your screen</h3>
+      <p>Open Control Center on your iPhone and tap <strong>Screen Mirroring</strong>. Choose <strong id="guideName">Phone Harness with your PC name</strong>. If asked, click <strong>Show AirPlay code</strong> on your PC and enter the code on your iPhone.</p>
+      <!-- Setup illustrations adapted from ShawnPana’s public Mac artwork for Windows. -->
+      <svg xmlns="http://www.w3.org/2000/svg" width="680" height="296" viewBox="0 0 340 148" font-family="Arial, sans-serif">
+        <title>Tap Screen Mirroring in Control Center and select the matching Phone Harness receiver</title>
+        <defs>
+          <linearGradient id="glass" x2="0.7" y2="1">
+            <stop stop-color="#353a35"/><stop offset="1" stop-color="#181b18"/>
+          </linearGradient>
+        </defs>
+        <rect width="340" height="148" rx="15" fill="#e9ebe3"/>
+        <path stroke="#dfe1d8" d="M0 34h340M0 74h340M0 114h340M10 0v148M50 0v148M90 0v148M130 0v148M170 0v148M210 0v148M250 0v148M290 0v148M330 0v148"/>
+        <!-- Control Center on the phone. The outlined control is the tap target. -->
+        <rect x="15" y="8" width="104" height="160" rx="21" fill="#181b18"/>
+        <rect x="18" y="11" width="98" height="157" rx="18" fill="url(#glass)" stroke="#787c72" stroke-width=".7"/>
+        <rect x="52" y="15" width="30" height="8" rx="4" fill="#080a08"/>
+        <rect x="24" y="30" width="41" height="41" rx="13" fill="#52564f"/>
+        <circle cx="36" cy="42" r="8" fill="#797d77"/><circle cx="53" cy="42" r="8" fill="#3c9e56"/>
+        <circle cx="36" cy="59" r="8" fill="#4888e9"/><circle cx="53" cy="59" r="8" fill="#4888e9"/>
+        <path fill="white" d="M31 41h3l-1-4h2l2 4h3a1 1 0 0 1 0 2h-3l-2 4h-2l1-4h-3z"/>
+        <path d="M32 58q4-4 8 0M34 60q2-2 4 0M36 62h.1M50 56l6 6-3 2V54l3 2-6 6M49 43v2m2-4v4m2-6v6m2-8v8" fill="none" stroke="white" stroke-width="1.2" stroke-linecap="round"/>
+        <rect x="70" y="30" width="40" height="41" rx="13" fill="#52564f"/>
+        <path fill="white" d="M87 51l8 5-8 5zM80 53v6l-5-3zM100 53v6l5-3z"/>
+        <rect x="79" y="38" width="22" height="4" rx="2" fill="#888e84"/>
+        <circle cx="34" cy="88" r="10" fill="#52564f"/>
+        <path d="M34 83a5 5 0 1 0 5 6 5 5 0 0 1-5-6" fill="white"/>
+        <rect x="49" y="77" width="24" height="23" rx="10" fill="white"/>
+        <rect x="46" y="74" width="30" height="29" rx="13" fill="none" stroke="#ff4438" stroke-width="2.6"/>
+        <g fill="white" stroke="#20231e" stroke-width="1.3">
+          <rect x="56" y="83" width="12" height="9" rx="2"/><rect x="53" y="86" width="12" height="9" rx="2"/>
+        </g>
+        <g fill="#60645e"><rect x="81" y="78" width="12" height="44" rx="6"/><rect x="98" y="78" width="12" height="44" rx="6"/><rect x="24" y="107" width="49" height="17" rx="8"/></g>
+        <path fill="white" d="M81 94h12v22a6 6 0 0 1-12 0zM98 105h12v11a6 6 0 0 1-12 0z"/>
+        <path d="M77 88h63m-6-6 6 6-6 6" fill="none" stroke="#ff4438" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- Matching receiver, populated with the current session name in the app. -->
+        <rect x="150" y="29" width="176" height="96" rx="17" fill="#191c19"/>
+        <text x="238" y="54" text-anchor="middle" font-size="13" fill="white" font-weight="700">Screen Mirroring</text>
+        <rect x="158" y="66" width="160" height="42" rx="11" fill="#363a35" stroke="#ff5348" stroke-width="1.8"/>
+        <path d="M168 87l4 4 7-8" stroke="#ff655a" stroke-width="2" stroke-linecap="round" fill="none"/>
+        <text x="186" y="91" font-size="11.1" fill="white" id="receiverArt">Phone Harness PC</text>
+      </svg>
+      <h3>3. Connect Bluetooth for control</h3>
+      <p>On the same iPhone, open <strong>Settings → Bluetooth</strong> and select <strong id="guidePc">your PC</strong>. Confirm the pairing codes match. If already connected, skip this step.</p>
+      <svg xmlns="http://www.w3.org/2000/svg" width="680" height="186" viewBox="0 0 340 93" font-family="Arial, sans-serif">
+        <title>For a new pairing only, tap the PC name in Bluetooth settings.</title>
+        <rect width="340" height="93" rx="15" fill="#e9ebe3"/>
+        <path stroke="#dfe1d8" d="M0 26h340M0 66h340M10 0v93M50 0v93M90 0v93M130 0v93M170 0v93M210 0v93M250 0v93M290 0v93M330 0v93"/>
+        <rect x="14" y="11" width="312" height="102" rx="22" fill="#20231e"/>
+        <rect x="17" y="14" width="306" height="99" rx="19" fill="#f4f4f8"/>
+        <path d="M37 26l-5 5 5 5" fill="none" stroke="#3175df" stroke-width="2" stroke-linecap="round"/>
+        <text x="170" y="36" font-size="13" text-anchor="middle" font-weight="700" fill="#20231e">Bluetooth</text>
+        <rect x="28" y="46" width="284" height="36" rx="11" fill="white" stroke="#ff4438" stroke-width="1.8"/>
+        <text x="41" y="69" font-size="14" fill="#20231e" id="pcArt">Your PC</text>
+        <path d="M288 60l5 5-5 5" fill="none" stroke="#888" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      <h3>4. Turn on Zoom for touch</h3>
+      <p>Open <strong>Settings → Accessibility → Zoom</strong> on your iPhone. Turn Zoom on and leave it at 1×. If magnified, double-tap with three fingers.</p>
+      <svg xmlns="http://www.w3.org/2000/svg" width="680" height="208" viewBox="0 0 340 104" font-family="Arial, sans-serif">
+        <title>Turn Zoom on. If magnified, double-tap with three fingers to return to 1×.</title>
+        <rect width="340" height="104" rx="15" fill="#e9ebe3"/>
+        <path stroke="#dfe1d8" d="M0 32h340M0 72h340M10 0v104M50 0v104M90 0v104M130 0v104M170 0v104M210 0v104M250 0v104M290 0v104M330 0v104"/>
+        <rect x="14" y="13" width="183" height="104" rx="22" fill="#20231e"/>
+        <rect x="17" y="16" width="177" height="101" rx="19" fill="#f4f4f8"/>
+        <path d="M35 29l-5 5 5 5" fill="none" stroke="#3175df" stroke-width="2" stroke-linecap="round"/>
+        <text x="106" y="39" text-anchor="middle" font-size="13" font-weight="700" fill="#1a1c19">Zoom</text>
+        <rect x="25" y="49" width="161" height="40" rx="12" fill="white"/>
+        <text x="36" y="74" font-size="14" fill="#20231e">Zoom</text>
+        <rect x="139" y="58" width="37" height="22" rx="11" fill="#34c759"/>
+        <circle cx="165" cy="69" r="9" fill="white"/>
+        <rect x="135" y="54" width="45" height="30" rx="15" stroke="#ff4438" stroke-width="1.7" fill="none"/>
+        <g stroke="#ff4438" stroke-width="1.6" fill="none">
+          <circle cx="244" cy="35" r="9"/><circle cx="267" cy="29" r="9"/><circle cx="290" cy="35" r="9"/>
+        </g>
+        <g fill="#ff4438"><circle cx="244" cy="35" r="5"/><circle cx="267" cy="29" r="5"/><circle cx="290" cy="35" r="5"/></g>
+        <g text-anchor="middle" fill="#20231e">
+          <text x="267" y="61" font-size="12.5" font-weight="700">Double-tap</text>
+          <text x="267" y="84" font-size="21" font-weight="700">1×</text>
+        </g>
+      </svg>
+      <h3>5. Control your iPhone</h3>
+      <p>Hold your iPhone upright. Click <strong>Enable Control</strong> and confirm both connections use this iPhone. Click to tap, drag to swipe or type in a text field. Click the Home bar to go Home.</p>
+      <p><strong>Esc</strong> or <strong>Stop Control</strong> releases input while video continues. The red power button ends mirroring and control.</p>
+      <h3>6. Manage your iPhones</h3>
+      <p>Click <strong>+</strong> to add a tab. Click <strong>Connect iPhone</strong>, then choose the matching numbered receiver on the phone. Open its tab to choose a Bluetooth target and confirm the picture.</p>
+      <p>The four-square <strong>Grid</strong> button shows all phones. A green outline shows where typing goes. Click a view-only picture or <strong>Open</strong> to see that phone’s controls.</p>
+      <p>Choose <strong>Pop Out</strong> to move a phone to a separate window. Close that window or choose <strong>Return to Grid</strong> to bring the phone back. Keep the main Phone Harness window open while using separate windows.</p>
+      <p>Use <strong>Save Phone</strong> below a live screen. Open <strong>Devices</strong> with the list icon to reconnect or rename it. After reconnecting, choose the receiver in Screen Mirroring again.</p>
+    </section>
+  </dialog>
+  </template>
+</body>
+</html>

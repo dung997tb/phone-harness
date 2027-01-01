@@ -1,7 +1,7 @@
 [project]
 name = "phone-harness"
-version = "0.3.3"
-description = "Let an agent drive a real phone: an iPhone through macOS iPhone Mirroring, an Android over adb, a rented cloud Android, or a cloud iPhone over HTTPS"
+version = "0.3.4"
+description = "Let an agent drive a personal iPhone on macOS, Windows or Linux, an Android over adb, or a cloud phone"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -17,8 +17,8 @@ classifiers = [
     "Topic :: Software Development :: Testing",
 ]
 dependencies = [
-    # iPhone control (iPhone Mirroring, Vision OCR) needs macOS. Android is
-    # plain adb and installs everywhere; these are skipped off macOS.
+    # iPhone Mirroring and Vision OCR are Mac-only. The Windows and Linux
+    # receivers declare their own dependencies and run in isolation.
     "pyobjc-framework-Quartz; sys_platform == 'darwin'",
     "pyobjc-framework-Vision; sys_platform == 'darwin'",
     "pyobjc-framework-Cocoa; sys_platform == 'darwin'",
@@ -48,6 +48,61 @@ packages = ["src/phone_harness"]
 [tool.hatch.build.targets.wheel.force-include]
 "SKILL.md" = "phone_harness/SKILL.md"
 "agent-workspace/agent_helpers.py" = "phone_harness/agent_workspace/agent_helpers.py"
+# Keep the installed Windows receiver layout stable. The macOS app builds separately.
+"integrations/BetterMirroring/windows/receiver.py" = "phone_harness/wireless_iphone/receiver.py"
+"integrations/BetterMirroring/linux/linux_receiver.py" = "phone_harness/wireless_iphone/linux_receiver.py"
+"integrations/BetterMirroring/linux/linux_ble.py" = "phone_harness/wireless_iphone/linux_ble.py"
+"integrations/BetterMirroring/linux/linux_ocr.py" = "phone_harness/wireless_iphone/linux_ocr.py"
+"integrations/BetterMirroring/shared/airplay.py" = "phone_harness/wireless_iphone/airplay.py"
+"integrations/BetterMirroring/windows/controls.py" = "phone_harness/wireless_iphone/controls.py"
+"integrations/BetterMirroring/windows/windows_preview_audio.py" = "phone_harness/wireless_iphone/windows_preview_audio.py"
+"integrations/BetterMirroring/windows/index.html" = "phone_harness/wireless_iphone/index.html"
+"integrations/BetterMirroring/windows/watch.js" = "phone_harness/wireless_iphone/watch.js"
+"integrations/BetterMirroring/windows/watch.py" = "phone_harness/wireless_iphone/watch.py"
+"integrations/BetterMirroring/shared/digitizer.py" = "phone_harness/wireless_iphone/digitizer.py"
+"integrations/BetterMirroring/windows/gestures.py" = "phone_harness/wireless_iphone/gestures.py"
+"integrations/BetterMirroring/windows/live.py" = "phone_harness/wireless_iphone/live.py"
+"integrations/BetterMirroring/windows/navigation.py" = "phone_harness/wireless_iphone/navigation.py"
+"integrations/BetterMirroring/windows/phone_ops.py" = "phone_harness/wireless_iphone/phone_ops.py"
+"integrations/BetterMirroring/shared/reports.py" = "phone_harness/wireless_iphone/reports.py"
+"integrations/BetterMirroring/windows/tool_access.py" = "phone_harness/wireless_iphone/tool_access.py"
+"integrations/BetterMirroring/windows/windows_ble.py" = "phone_harness/wireless_iphone/windows_ble.py"
+"integrations/BetterMirroring/windows/windows_devices.py" = "phone_harness/wireless_iphone/windows_devices.py"
+"integrations/BetterMirroring/windows/workspace.js" = "phone_harness/wireless_iphone/workspace.js"
 
 [tool.hatch.build.targets.sdist]
-include = ["src/phone_harness", "SKILL.md", "onboarding.md", "README.md", "LICENSE", "install.md", "setup", "agent-workspace/agent_helpers.py"]
+# Use exact paths. An unanchored README.md also matches unrelated subdirectories.
+only-include = [
+    "src/phone_harness", "SKILL.md", "onboarding.md", "README.md", "LICENSE",
+    "install.md", "setup", "agent-workspace/agent_helpers.py",
+    "integrations/hermes/README.md",
+    "integrations/openclaw/README.md",
+    "integrations/BetterMirroring/README.md",
+    "integrations/BetterMirroring/downloads",
+    "integrations/BetterMirroring/mac/README.md",
+    "integrations/BetterMirroring/mac/artwork/mirror.svg",
+    "integrations/BetterMirroring/mac/artwork/bluetooth.svg",
+    "integrations/BetterMirroring/mac/artwork/zoom.svg",
+    "integrations/BetterMirroring/windows/README.md",
+    "integrations/BetterMirroring/windows/receiver.py",
+    "integrations/BetterMirroring/linux/README.md",
+    "integrations/BetterMirroring/linux/linux_receiver.py",
+    "integrations/BetterMirroring/linux/linux_ble.py",
+    "integrations/BetterMirroring/linux/linux_ocr.py",
+    "integrations/BetterMirroring/shared/airplay.py",
+    "integrations/BetterMirroring/windows/controls.py",
+    "integrations/BetterMirroring/windows/windows_preview_audio.py",
+    "integrations/BetterMirroring/windows/index.html",
+    "integrations/BetterMirroring/windows/watch.js",
+    "integrations/BetterMirroring/windows/watch.py",
+    "integrations/BetterMirroring/shared/digitizer.py",
+    "integrations/BetterMirroring/windows/gestures.py",
+    "integrations/BetterMirroring/windows/live.py",
+    "integrations/BetterMirroring/windows/navigation.py",
+    "integrations/BetterMirroring/windows/phone_ops.py",
+    "integrations/BetterMirroring/shared/reports.py",
+    "integrations/BetterMirroring/windows/tool_access.py",
+    "integrations/BetterMirroring/windows/windows_ble.py",
+    "integrations/BetterMirroring/windows/windows_devices.py",
+    "integrations/BetterMirroring/windows/workspace.js",
+]

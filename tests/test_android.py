@@ -54,6 +54,76 @@ class Recorded(Android):
         return ""
 
 
+class MirrorWindow(unittest.TestCase):
+    def test_all_desktop_platforms_use_the_same_window_title(self):
+        patch = unittest.mock.patch
+        for platform in ("darwin", "win32", "linux"):
+            with (self.subTest(platform=platform), patch.object(android_mod.sys, "platform", platform),
+                  patch.object(android_mod, "Android") as phone,
+                  patch.object(android_mod, "_phone_label", return_value="Example device"),
+                  patch.object(android_mod, "_pidfile"),
+                  patch.object(android_mod.signal, "signal"),
+                  patch.object(android_mod.shutil, "which", return_value="scrcpy"),
+                  patch.object(android_mod.subprocess, "Popen") as launch):
+                phone.return_value._resolve.return_value = "test-id"
+                launch.return_value.poll.return_value = 0
+                self.assertEqual(android_mod._awake(), 0)
+                command = launch.call_args.args[0]
+                self.assertEqual(command[command.index("--window-title") + 1], "Phone Harness")
+                self.assertEqual(command[command.index("-s") + 1], "test-id")
+
+
+class TextInput(unittest.TestCase):
+    def test_literal_percent_s_and_spaces(self):
+        cases = (
+            ("100%sure", "input text 100% && input text sure"),
+            ("a%sb c", "input text a% && input text sb%sc"),
+            ("x%s%sy", "input text x% && input text s% && input text sy"),
+            ("%s", "input text % && input text s"),
+            ("%sx", "input text % && input text sx"),
+            ("x%s", "input text x% && input text s"),
+            ("50% off", "input text 50%%soff"),
+            ("hello world", "input text hello%sworld"),
+            ("%%s %s", "input text %% && input text s%s% && input text s"),
+            ("a&%s;$x", "input text 'a&%' && input text 's;$x'"),
+        )
+        for text, command in cases:
+            with self.subTest(text=text):
+                phone = Recorded()
+                phone.send("input.text", s=text)
+                self.assertEqual(phone.sent, [command])
+
+    def test_enter_and_backspace_stay_in_order(self):
+        phone = Recorded()
+        phone.send("input.text", s="a%sb c\nx y%sz\b!")
+        self.assertEqual(phone.sent, [
+            "input text a% && input text sb%sc",
+            "input keyevent KEYCODE_ENTER",
+            "input text x%sy% && input text sz",
+            "input keyevent KEYCODE_DEL",
+            "input text '!'",
+        ])
+
+    def test_empty_text_is_a_noop(self):
+        phone = Recorded()
+        phone.send("input.text", s="")
+        self.assertEqual(phone.sent, [])
+
+    def test_failed_batch_stops_before_enter(self):
+        phone = Recorded()
+        with unittest.mock.patch.object(phone, "_sh", side_effect=RuntimeError("adb failed")) as shell:
+            with self.assertRaisesRegex(RuntimeError, "adb failed"):
+                phone.send("input.text", s="x%s\nnext")
+            shell.assert_called_once_with("input text x% && input text s")
+
+    def test_locked_phone_gets_no_input(self):
+        phone = Recorded()
+        with (unittest.mock.patch.object(phone, "_gate", side_effect=RuntimeError("locked")),
+              self.assertRaisesRegex(RuntimeError, "locked")):
+            phone.send("input.text", s="x%s")
+        self.assertEqual(phone.sent, [])
+
+
 class Scroll(unittest.TestCase):
     def test_a_scroll_holds_still_before_lifting_so_it_cannot_fling(self):
         phone = Recorded()

@@ -77,6 +77,8 @@ class FakeCloud(BaseHTTPRequestHandler):
     forbid = False
     control_url = None            # set: an iPhone's control grant points here
     available = None              # set: replaces the synthesized catalog
+    stealth_reply = None          # status and body for the device's Stealth endpoint
+    stealth_calls = []
     fail = None                   # set: POST /sessions returns this instead
 
     def _oauth(self, path, form):
@@ -141,6 +143,9 @@ class FakeCloud(BaseHTTPRequestHandler):
                   "unnamed": dict(UNNAMED),
                   "available": _fake_catalog(c)}
             return self._send(200, me)
+        if c.stealth_reply and path.startswith("/me/devices/") and path.endswith("/stealth"):
+            c.stealth_calls.append((m, path, body))
+            return self._send(*c.stealth_reply)
         if (m, path) == ("POST", "/sessions"):
             c.keys.append(self.headers.get("Idempotency-Key"))
             c.posts.append(body)
@@ -217,7 +222,7 @@ class FakeCloud(BaseHTTPRequestHandler):
                 return self._send(200, {"released": True})
         return self._send(404, {"error": "not found"})
 
-    do_GET = do_POST = do_DELETE = _handle
+    do_GET = do_POST = do_PUT = do_DELETE = _handle
 
 
 class FakeControl(BaseHTTPRequestHandler):
@@ -305,6 +310,7 @@ class CloudCli(unittest.TestCase):
         FakeCloud.forbid = False
         FakeCloud.control_url = None
         FakeCloud.available = None
+        FakeCloud.stealth_reply, FakeCloud.stealth_calls = None, []
         FakeCloud.fail = None
         FakeControl.launch_error = None
         FakeCloud.profile = {"id": "prof-1", "state": "stored", "session": None,
@@ -986,6 +992,128 @@ class CloudCli(unittest.TestCase):
         self.assertEqual(len(FakeCloud.posts), 2)
         self.assertIn("your phone", back.stdout)
         self.assertNotIn("your iPhone", back.stdout)
+
+    def stealth_phone(self, **overrides):
+        self.login()
+        FakeCloud.available = [
+            {"platform": "android", "id": "prof-1", "label": "Saved phone"},
+            {"platform": "ios", "kind": "device", "id": "iph-1", "label": "Front desk",
+             "stealth_allowed": True, "session_mode": "normal", "stealth": False},
+        ]
+        reply = {"device_id": "iph-1", "stealth_allowed": True, "mode": "normal",
+                 "next_mode": "normal", "active_mode": None, "session_id": None,
+                 "pending": False, **overrides}
+        FakeCloud.stealth_reply = (200, reply)
+        return reply
+
+    def test_stealth_status_distinguishes_saved_and_active_modes(self):
+        reply = self.stealth_phone(mode="stealth", next_mode="stealth", active_mode="normal",
+                                   session_id="sid1", pending=True)
+        for args in ([], ["status"], ["front DESK"], ["iph-1", "status"]):
+            with self.subTest(args=args):
+                r = self.run_cli("cloud", "stealth", *args)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn("iph-1", r.stdout)
+                self.assertRegex(r.stdout, r"access\s+allowed")
+                self.assertRegex(r.stdout, r"saved mode\s+stealth")
+                self.assertRegex(r.stdout, r"active mode\s+normal")
+                self.assertRegex(r.stdout, r"pending\s+stealth for the next session")
+        raw = self.run_cli("cloud", "stealth", "--json")
+        self.assertEqual(json.loads(raw.stdout), reply)
+        self.assertEqual(FakeCloud.stealth_calls, [("GET", "/me/devices/iph-1/stealth", {})] * 5)
+
+    def test_stealth_status_without_access_or_a_session(self):
+        self.stealth_phone(stealth_allowed=False)
+        r = self.run_cli("cloud", "stealth")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertRegex(r.stdout, r"access\s+disabled")
+        self.assertIn("no active session", r.stdout)
+        self.assertRegex(r.stdout, r"pending\s+no")
+
+    def test_stealth_switches_live_in_both_directions(self):
+        reply = self.stealth_phone(session_id="sid1", applied="live", changed=True, message="OK")
+        for action, mode in (("on", "stealth"), ("off", "normal")):
+            with self.subTest(action=action):
+                reply.update(mode=mode, next_mode=mode, active_mode=mode)
+                r = self.run_cli("cloud", "stealth", action)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn(f"Switched the live session to {mode}", r.stdout)
+        self.assertEqual(FakeCloud.stealth_calls, [
+            ("PUT", "/me/devices/iph-1/stealth", {"mode": "stealth"}),
+            ("PUT", "/me/devices/iph-1/stealth", {"mode": "normal"}),
+        ])
+
+    def test_stealth_saves_for_next_session_on_the_named_iphone(self):
+        reply = self.stealth_phone(mode="stealth", next_mode="stealth", active_mode="normal",
+                                   session_id="sid1", pending=True, applied="next_session",
+                                   changed=True, message="OK")
+        FakeCloud.available.insert(0, {"platform": "ios", "id": "iph-2", "label": "Office"})
+        r = self.run_cli("cloud", "stealth", "Front desk", "on")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Saved stealth for the next session", r.stdout)
+        self.assertRegex(r.stdout, r"active mode\s+normal")
+        raw = self.run_cli("cloud", "stealth", "iph-1", "on", "--json")
+        self.assertEqual(json.loads(raw.stdout), reply)
+        self.assertEqual(FakeCloud.stealth_calls, [
+            ("PUT", "/me/devices/iph-1/stealth", {"mode": "stealth"})] * 2)
+        self.assertEqual(FakeCloud.posts, [])
+
+    def test_stealth_unchanged_can_still_have_a_pending_change(self):
+        self.stealth_phone(active_mode="stealth", session_id="sid1", pending=True,
+                           applied="unchanged", changed=False, message="OK")
+        r = self.run_cli("cloud", "stealth", "iph-1", "off")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("unchanged", r.stdout)
+        self.assertRegex(r.stdout, r"pending\s+normal for the next session")
+
+    def test_stealth_denied_is_about_the_phone_not_the_account(self):
+        self.stealth_phone()
+        FakeCloud.stealth_reply = (403, {"error": "forbidden"})
+        r = self.run_cli("cloud", "stealth", "on", "--json")
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(r.stdout, "")
+        self.assertIn("Stealth access is disabled for this iPhone", r.stderr)
+        self.assertNotIn("waitlist", r.stderr)
+        self.assertEqual(FakeCloud.stealth_calls, [
+            ("PUT", "/me/devices/iph-1/stealth", {"mode": "stealth"})])
+
+    def test_stealth_rejects_ambiguous_phones_and_invalid_actions_before_writing(self):
+        self.stealth_phone()
+        FakeCloud.available.append({"platform": "ios", "id": "iph-2", "label": "ios"})
+        for args, reason in [(["on"], "2 iPhones"), (["prof-1", "on"], "No iPhone"),
+                             (["iph-1", "enable"], "Usage:"), (["iph-1", "off", "on"], "Usage:")]:
+            with self.subTest(args=args):
+                r = self.run_cli("cloud", "stealth", *args)
+                self.assertEqual(r.returncode, 1)
+                self.assertIn(reason, r.stderr)
+        self.assertEqual(FakeCloud.stealth_calls, [])
+
+    def test_ls_shows_saved_mode_and_access_only_for_iphones_with_stealth_fields(self):
+        self.stealth_phone()
+        FakeCloud.available += [
+            {"platform": "ios", "id": "iph-2", "session_mode": "stealth",
+             "stealth": True, "stealth_allowed": True},
+            {"platform": "ios", "id": "iph-3", "session_mode": "normal",
+             "stealth": False, "stealth_allowed": False},
+            {"platform": "ios", "id": "iph-4"},
+        ]
+        r = self.run_cli("cloud", "ls")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        header, android, normal, stealth, disabled, older = r.stdout.splitlines()
+        self.assertIn("SAVED MODE", header)
+        self.assertIn("STEALTH ACCESS", header)
+        self.assertRegex(normal, r"normal\s+allowed$")
+        self.assertRegex(stealth, r"stealth\s+allowed$")
+        self.assertRegex(disabled, r"normal\s+disabled$")
+        for line in (android, older):
+            self.assertTrue(line.endswith("-"), line)
+        rows = json.loads(self.run_cli("cloud", "ls", "--json").stdout)
+        for key in ("session_mode", "stealth", "stealth_allowed"):
+            self.assertNotIn(key, rows[0])
+            self.assertNotIn(key, rows[-1])
+            for row, phone in zip(rows[1:4], FakeCloud.available[1:4]):
+                self.assertEqual(row[key], phone[key])
+        self.assertEqual(FakeCloud.stealth_calls, [])
 
     def test_ls_merges_the_catalog_with_a_session_that_matches_nothing(self):
         self.login()

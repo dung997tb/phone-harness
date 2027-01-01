@@ -69,6 +69,16 @@ class SkillOutput(unittest.TestCase):
         self.assertIn("`screen_info()`", text)
         self.assertNotIn("ocr()", text)
 
+    def test_personal_iphone_onboarding_covers_all_hosts_before_diagnostics(self):
+        text = " ".join(_skill_text().split())
+        self.assertIn("personal iPhone on Mac, Windows and Linux", text)
+        setup = text.split("## Windows and Linux iPhone", 1)[1].split("## iPhone (", 1)[0]
+        self.assertLess(setup.index("Wait for approval"), setup.index("phone-harness doctor ios"))
+        for term in ("PHONE_HARNESS_PLATFORM=ios", "phone-harness iphone start",
+                     "older CLI", "Screen Mirroring", "Zoom on at 1x"):
+            self.assertIn(term, setup)
+        self.assertIn("Agent control on Mac still uses Apple's iPhone Mirroring", text)
+
     def test_skill_says_how_reserving_a_phone_works(self):
         """What an agent has to get right before it reserves or cancels for someone."""
         section = _skill_text().split("\n## Reserving a cloud phone\n", 1)[1].split("\n## ", 1)[0]
