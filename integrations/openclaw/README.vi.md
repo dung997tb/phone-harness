@@ -48,9 +48,14 @@ uvx --from phone-harness==0.3.3 phone-harness cloud login
 
 Phone Harness chọn điện thoại: một điện thoại đám mây đã gắn, nếu không thì chiếc mặc định của nó.
 Để ép dùng điện thoại trên máy này, hãy export `PHONE_HARNESS_PLATFORM` là `ios` hoặc
-`android` trong môi trường Gateway chạy. Điều khiển iPhone cần
+`android` trong môi trường Gateway chạy. Trên macOS, việc điều khiển iPhone cá nhân cần
 Accessibility và Screen Recording cho ứng dụng chạy Gateway. Android
 cần adb. [install.vi.md](../../install.vi.md) trình bày từng trường hợp.
+
+Đối với iPhone cá nhân trên Windows hoặc Linux, hãy dùng
+[thiết lập CLI BetterMirroring](../../setup/ios.md#windows-and-linux).
+Phiên bản CLI đóng gói kèm plugin này có từ trước khi hỗ trợ bộ thu.
+Chạy các lệnh iPhone cá nhân qua CLI riêng biệt.
 
 ## Agent nào được dùng công cụ
 

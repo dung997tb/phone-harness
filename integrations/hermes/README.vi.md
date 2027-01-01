@@ -38,12 +38,17 @@ sao Hermes đã cài, tách biệt với một lệnh `phone-harness` trên `PAT
 
 phone-harness chọn điện thoại (một điện thoại đám mây đã gắn, nếu không thì chiếc
 mặc định của nó). Để ép dùng điện thoại trên máy này, hãy export `PHONE_HARNESS_PLATFORM`
-là `ios` hoặc `android` trong môi trường Hermes chạy. Điều khiển iPhone cần
+là `ios` hoặc `android` trong môi trường Hermes chạy. Trên macOS, việc điều khiển iPhone cá nhân cần
 Accessibility và Screen Recording cho ứng dụng chạy Hermes (ứng dụng Hermes
 desktop, hoặc terminal của bạn cho `hermes` trong shell). Android cần adb; một
 điện thoại đám mây cần `phone-harness cloud login`. [install.vi.md](../../install.vi.md)
 trình bày từng trường hợp. Một bản cài Hermes tiêu chuẩn không đặt `phone-harness` lên
 PATH của bạn, nên ngoài Hermes hãy dùng `uvx phone-harness`.
+
+Đối với iPhone cá nhân trên Windows hoặc Linux, hãy dùng
+[thiết lập CLI BetterMirroring](../../setup/ios.md#windows-and-linux).
+Phiên bản CLI đóng gói kèm plugin này có từ trước khi hỗ trợ bộ thu.
+Chạy các lệnh iPhone cá nhân qua CLI riêng biệt.
 
 ## Thiết lập
 
